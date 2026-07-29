@@ -11,6 +11,8 @@ echo [2/5] Running quality checks...
 .\.venv\Scripts\python.exe -m pytest -q || exit /b 1
 
 echo [3/5] Cleaning previous PyInstaller output...
+if exist build attrib -r -s -h build /S /D >nul 2>nul
+if exist dist\Vitra attrib -r -s -h dist\Vitra /S /D >nul 2>nul
 if exist build rmdir /s /q build
 if exist dist\Vitra rmdir /s /q dist\Vitra
 
