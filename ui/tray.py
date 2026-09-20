@@ -18,22 +18,29 @@ tray_icon: pystray.Icon | None = None
 is_translating = False
 is_enabled = True
 _state_lock = threading.RLock()
-ICON_PATH = Path(__file__).resolve().parent.parent / "assets" / "icon-v2.ico"
+ICON_PATH = Path(__file__).resolve().parent.parent / "assets" / "icon-v3.ico"
 
 
 def create_image(is_busy: bool = False) -> Image.Image:
     try:
         image = Image.open(ICON_PATH).convert("RGBA")
     except Exception:
-        image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-        draw = ImageDraw.Draw(image)
-        draw.rounded_rectangle((4, 4, 60, 60), radius=10, fill=(44, 62, 80))
-        draw.text((18, 24), "V>E", fill="white")
+        fallback = Path(__file__).resolve().parent.parent / "assets" / "icon-v2.ico"
+        try:
+            image = Image.open(fallback).convert("RGBA")
+        except Exception:
+            image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+            draw = ImageDraw.Draw(image)
+            draw.rounded_rectangle((4, 4, 60, 60), radius=10, fill=(15, 23, 42))
+            draw.text((20, 22), "V", fill="#38BDF8")
     if is_busy:
         draw = ImageDraw.Draw(image)
-        width, _height = image.size
-        radius = max(4, int(width * 0.15))
-        draw.ellipse((width - 2 * radius - 2, 2, width - 2, 2 * radius + 2), fill=(230, 81, 0, 255))
+        width, height = image.size
+        radius = max(3, int(width * 0.16))
+        # Sleek glowing amber-orange translating indicator at bottom right
+        center_x = width - radius - 2
+        center_y = height - radius - 2
+        draw.ellipse((center_x - radius, center_y - radius, center_x + radius, center_y + radius), fill=(245, 158, 11, 255), outline=(254, 243, 199, 255), width=1)
     return image
 
 

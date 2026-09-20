@@ -47,6 +47,7 @@ class FocusContext:
     foreground_window: int
     focused_control: int
     process_id: int
+    has_caret: bool = False
 
     @classmethod
     def capture(cls) -> FocusContext:
@@ -56,9 +57,11 @@ class FocusContext:
         thread_id = user32.GetWindowThreadProcessId(foreground, ctypes.byref(process_id))
         info = GUITHREADINFO(cbSize=ctypes.sizeof(GUITHREADINFO))
         focused = 0
+        has_caret = False
         if thread_id and user32.GetGUIThreadInfo(thread_id, ctypes.byref(info)):
             focused = int(info.hwndFocus or info.hwndCaret or 0)
-        return cls(foreground, focused, int(process_id.value))
+            has_caret = bool(info.hwndCaret)
+        return cls(foreground, focused, int(process_id.value), has_caret)
 
     def is_current(self) -> bool:
         current = FocusContext.capture()

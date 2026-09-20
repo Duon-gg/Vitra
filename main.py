@@ -17,7 +17,8 @@ config.load_config()
 config.configure_runtime_environment()
 
 from core import browser_bridge, clipboard, engine, ocr, uiautomation_reader  # noqa: E402
-from ui import ocr_selector, settings, tray  # noqa: E402
+from ui import floating_hud, ocr_selector, settings, tray  # noqa: E402
+from utils import sound  # noqa: E402
 from utils.logging_setup import configure_logging  # noqa: E402
 
 LOGGER = configure_logging()
@@ -40,6 +41,7 @@ class VitraApplication:
         if not tray.is_enabled:
             return
         hotkey = str(config.config.get("hotkey", "f2")).strip().lower()
+        ocr_hotkey = str(config.config.get("ocr_hotkey", "alt+f2")).strip().lower()
         try:
             keyboard.add_hotkey(hotkey, lambda: self.translate_action(None), suppress=True)
             if "+" not in hotkey:
@@ -48,6 +50,12 @@ class VitraApplication:
         except Exception as exc:
             LOGGER.exception("Unable to register hotkey %s", hotkey)
             tray.notify("Vitra", f"Hotkey không hợp lệ: {exc}")
+
+        if ocr_hotkey and config.config.get("ocr_enabled", True):
+            try:
+                keyboard.add_hotkey(ocr_hotkey, self.request_ocr, suppress=True)
+            except Exception as exc:
+                LOGGER.exception("Unable to register OCR hotkey %s: %s", ocr_hotkey, exc)
 
     def toggle_enable(self, _enabled: bool) -> None:
         self.apply_hotkeys()
@@ -88,6 +96,8 @@ class VitraApplication:
             return True
         if not browser_bridge.BRIDGE.apply_translation(selection, translated):
             clipboard.safe_copy(translated)
+            floating_hud.show_hud(translated, "Bản dịch Trình duyệt")
+        sound.play_success_sound()
         return True
 
     def _translate_from_uia(self, direction: str | None) -> bool:
@@ -107,6 +117,8 @@ class VitraApplication:
             clipboard_selection, translated
         ):
             clipboard.safe_copy(translated)
+            floating_hud.show_hud(translated, "Bản dịch Vitra")
+        sound.play_success_sound()
         return True
 
     def _translation_pipeline(self, direction: str | None) -> bool:
@@ -122,10 +134,24 @@ class VitraApplication:
         except Exception:
             LOGGER.exception("UI Automation translation path failed")
 
-        return clipboard.execute_translation_cycle(
-            lambda text: engine.translate_text(text, direction),
+        translated_result: list[str] = []
+
+        def do_translate(text: str) -> str:
+            res = engine.translate_text(text, direction)
+            translated_result.append(res)
+            return res
+
+        success = clipboard.execute_translation_cycle(
+            do_translate,
             tray.notify,
         )
+        if success:
+            sound.play_success_sound()
+        elif translated_result:
+            sound.play_success_sound()
+            floating_hud.show_hud(translated_result[-1], "Bản dịch Vitra")
+            return True
+        return success
 
     def translate_action(self, direction: str | None) -> None:
         if not tray.is_enabled or not self._translation_lock.acquire(blocking=False):
@@ -164,6 +190,9 @@ class VitraApplication:
                     return
                 translated = self._translate_preserving_whitespace(result.text, None)
                 clipboard.safe_copy(translated)
+                sound.play_notify_sound()
+                hud_pos = (bbox[0], bbox[3] + 8) if len(bbox) >= 4 else None
+                floating_hud.show_hud(translated, "Bản dịch Vitra (OCR)", position=hud_pos)
             except Exception as exc:
                 LOGGER.exception("OCR flow failed")
                 tray.notify("Vitra OCR", f"Lỗi OCR: {str(exc)[:90]}")
@@ -180,6 +209,7 @@ class VitraApplication:
             browser_bridge.BRIDGE.stop()
             engine.shutdown()
             ocr.SERVICE.unload()
+            floating_hud.close_hud()
             if tray.tray_icon:
                 tray.tray_icon.stop()
         finally:
@@ -202,6 +232,7 @@ class VitraApplication:
         self.root.withdraw()
         self.root.protocol("WM_DELETE_WINDOW", self.quit)
 
+        floating_hud.init_hud(self.root)
         engine.set_status_callback(self.on_engine_status_change)
         tray.run_tray(self.toggle_enable, self.open_settings, self.request_ocr, self.quit)
         browser_bridge.BRIDGE.start()

@@ -102,52 +102,36 @@ _VI_COMMON_WORDS = {
     "xin",
 }
 _ACCENTLESS_VI_MAP = {
-    "anh": "anh",
-    "ban": "bạn",
-    "biet": "biết",
-    "cach": "cách",
-    "can": "cần",
-    "cho": "cho",
-    "chung": "chúng",
-    "co": "có",
-    "cong": "công",
-    "cua": "của",
-    "dang": "đang",
-    "day": "đây",
-    "de": "để",
-    "den": "đến",
-    "dich": "dịch",
-    "duoc": "được",
-    "gi": "gì",
-    "gio": "giờ",
-    "hoc": "học",
-    "khong": "không",
-    "khi": "khi",
-    "la": "là",
-    "lam": "làm",
-    "mot": "một",
-    "muon": "muốn",
-    "nay": "này",
-    "nguoi": "người",
-    "nhung": "nhưng",
-    "noi": "nội",
-    "ngoai": "ngoại",
-    "phai": "phải",
-    "sao": "sao",
-    "tai": "tại",
-    "the": "thế",
-    "thi": "thì",
-    "thu": "thử",
-    "toi": "tôi",
-    "trang": "trang",
-    "tren": "trên",
-    "tieng": "tiếng",
-    "tu": "từ",
-    "va": "và",
-    "van": "vẫn",
-    "viet": "Việt",
-    "voi": "với",
-    "xin": "xin",
+    # Đại từ & nhân xưng
+    "anh": "anh", "ban": "bạn", "chi": "chị", "em": "em", "ong": "ông", "ba": "bà",
+    "me": "mẹ", "cha": "cha", "con": "con", "chau": "cháu", "bac": "bác", "chu": "chú",
+    "toi": "tôi", "ta": "ta", "minh": "mình", "chung": "chúng", "nguoi": "người",
+    # Từ để hỏi & chỉ định
+    "gi": "gì", "sao": "sao", "nao": "nào", "dau": "đâu", "ai": "ai", "bao": "bao",
+    "the": "thế", "day": "đây", "do": "đó", "kia": "kia", "nay": "này",
+    # Động từ & hành động
+    "biet": "biết", "can": "cần", "cho": "cho", "dang": "đang", "de": "để", "den": "đến",
+    "di": "đi", "dich": "dịch", "duoc": "được", "hoc": "học", "lam": "làm", "muon": "muốn",
+    "noi": "nói", "phai": "phải", "thay": "thấy", "tin": "tin", "xem": "xem",
+    "xin": "xin", "chua": "chưa", "co": "có", "gap": "gặp", "gui": "gửi", "nhan": "nhận",
+    "mang": "mang", "lay": "lấy", "tim": "tìm", "kiem": "kiếm", "chay": "chạy",
+    "dong": "đóng", "mo": "mở", "luu": "lưu", "xoa": "xóa", "dan": "dán", "chon": "chọn",
+    "nghe": "nghe", "doc": "đọc", "viet": "viết", "hieu": "hiểu", "loi": "lỗi",
+    # Liên từ, giới từ, trợ từ
+    "la": "là", "va": "và", "voi": "với", "vi": "vì", "nhung": "nhưng", "ma": "mà",
+    "thi": "thì", "neu": "nếu", "hay": "hay", "hoac": "hoặc", "boi": "bởi",
+    "tu": "từ", "tren": "trên", "duoi": "dưới", "trong": "trong", "ngoai": "ngoài",
+    # Tính từ & phó từ
+    "khong": "không", "rat": "rất", "qua": "quá", "nhieu": "nhiều", "it": "ít",
+    "tot": "tốt", "xau": "xấu", "dep": "đẹp", "nhanh": "nhanh", "cham": "chậm", "moi": "mới",
+    "cu": "cũ", "sai": "sai", "ro": "rõ", "kho": "khó", "van": "vẫn",
+    "cung": "cũng", "se": "sẽ", "da": "đã", "lai": "lại",
+    # Danh từ & kỹ thuật
+    "cach": "cách", "cong": "công", "cua": "của", "gio": "giờ", "mot": "một", "trang": "trang",
+    "tieng": "tiếng", "he": "hệ", "thong": "thống", "tinh": "tính",
+    "du": "dữ", "lieu": "liệu", "tap": "tập", "tep": "tệp", "muc": "mục",
+    "phim": "phím", "tat": "tắt", "chuot": "chuột", "man": "màn", "hinh": "hình",
+    "cai": "cài", "dat": "đặt", "tro": "trợ", "giup": "giúp", "ve": "về",
 }
 _PROTECTED_RE = re.compile(
     r"https?://\S+|www\.\S+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|"
@@ -158,10 +142,17 @@ _EMBEDDED_ENGLISH_TECH_RE = re.compile(
     re.IGNORECASE,
 )
 _SENTENCE_RE = re.compile(r".+?(?:[.!?。！？]+(?=\s+|$)|(?=\n+)|$)", re.DOTALL)
+_ABBREVIATIONS = (
+    r"e\.g\.", r"i\.e\.", r"etc\.", r"vs\.", r"approx\.",
+    r"mr\.", r"mrs\.", r"ms\.", r"dr\.", r"prof\.",
+    r"inc\.", r"ltd\.", r"co\.", r"corp\.", r"dept\.",
+    r"no\.", r"st\.", r"ave\.", r"fig\.", r"al\.",
+    r"v\.v\.", r"th\.s\.", r"ths\.", r"ts\.", r"gs\.", r"pgs\.", r"tp\.",
+)
 
 
-class LightweightSentencizer:
-    """Small sentence splitter for short hotkey selections without Torch/Stanza."""
+class SmartSentencizer:
+    """Intelligent sentence splitter that preserves abbreviations, decimals, and formatting."""
 
     max_chunk_chars = 420
 
@@ -187,12 +178,28 @@ class LightweightSentencizer:
         return chunks or [text]
 
     def split_sentences(self, text: str) -> list[str]:
+        if not text or not text.strip():
+            return []
+        masked = text
+        # Protect known abbreviations
+        for abbrev in _ABBREVIATIONS:
+            masked = re.sub(rf"(?i)\b{abbrev}", lambda m: m.group(0).replace(".", "\uFFF0"), masked)
+        # Protect decimal numbers like 3.14 or 1.5
+        masked = re.sub(r"(\d+)\.(\d+)", lambda m: f"{m.group(1)}\uFFF0{m.group(2)}", masked)
+
         sentences: list[str] = []
-        for match in _SENTENCE_RE.finditer(text.strip()):
+        for match in _SENTENCE_RE.finditer(masked.strip()):
             sentence = match.group(0).strip()
             if sentence:
-                sentences.extend(self._split_long_chunk(sentence))
-        return sentences or ([text] if text else [])
+                restored = sentence.replace("\uFFF0", ".")
+                sentences.extend(self._split_long_chunk(restored))
+        return sentences or [text]
+
+    def __call__(self, text: str) -> list[str]:
+        return self.split_sentences(text)
+
+
+LightweightSentencizer = SmartSentencizer
 
 
 def _prepare_lightweight_argos_imports() -> None:
@@ -407,7 +414,10 @@ class TranslationService:
         if isinstance(glossary, dict):
             for source in sorted(glossary, key=len, reverse=True):
                 target = str(glossary[source])
-                pattern = re.compile(re.escape(str(source)), re.IGNORECASE)
+                source_str = str(source)
+                prefix = r"(?<!\w)" if re.match(r"^\w", source_str) else ""
+                suffix = r"(?!\w)" if re.search(r"\w$", source_str) else ""
+                pattern = re.compile(f"{prefix}{re.escape(source_str)}{suffix}", re.IGNORECASE)
 
                 def replace_glossary(_match: re.Match[str], value: str = target) -> str:
                     return reserve(value)
@@ -433,6 +443,38 @@ class TranslationService:
 
             restored = re.sub(re.escape(token), restore_value, restored, flags=re.I)
         return restored
+
+    @staticmethod
+    def _clean_translated_text(source: str, target: str) -> str:
+        if not target:
+            return target
+        cleaned = target
+
+        # Fix unwanted whitespace before punctuation
+        cleaned = re.sub(r"\s+([,.:;!?])", r"\1", cleaned)
+        # Fix unwanted whitespace inside brackets
+        cleaned = re.sub(r"([(\[{])\s+", r"\1", cleaned)
+        cleaned = re.sub(r"\s+([)\]}])", r"\1", cleaned)
+        # Normalize multiple spaces
+        cleaned = re.sub(r"[ \t]+", " ", cleaned)
+
+        # Retain capitalization if source was all uppercase
+        stripped_source = source.strip()
+        stripped_target = cleaned.strip()
+        if stripped_source.isupper() and len(stripped_source.split()) <= 8:
+            stripped_target = stripped_target.upper()
+        elif stripped_source and stripped_source[0].isupper() and stripped_target and not stripped_target[0].isupper():
+            stripped_target = stripped_target[0].upper() + stripped_target[1:]
+
+        # If source didn't end with a period, don't let Argos force one
+        if stripped_source and stripped_source[-1] not in ".!?。！？":
+            if stripped_target.endswith(".") and not stripped_target.endswith(".."):
+                stripped_target = stripped_target[:-1].rstrip()
+
+        # Preserve original leading/trailing whitespace
+        leading_ws = source[: len(source) - len(source.lstrip())]
+        trailing_ws = source[len(source.rstrip()) :]
+        return f"{leading_ws}{stripped_target}{trailing_ws}"
 
     def translate(self, text: str, direction: str | Direction | None = None) -> str:
         if not text or not text.strip():
@@ -465,7 +507,8 @@ class TranslationService:
         )
         try:
             translated = translator.translate(protected)
-            return self._restore_segments(str(translated), replacements)
+            restored = self._restore_segments(str(translated), replacements)
+            return self._clean_translated_text(text, restored)
         finally:
             with self._condition:
                 self._active_translations -= 1
@@ -531,6 +574,36 @@ class TranslationService:
                 if any(package is None for package in packages):
                     raise RuntimeError("Không tìm thấy đủ model VI↔EN")
 
+                def _download_model_file(
+                    url: str,
+                    target_path: str,
+                    range_start: float,
+                    range_end: float,
+                ) -> None:
+                    headers = {
+                        "User-Agent": (
+                            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+                        )
+                    }
+                    req = urllib.request.Request(url, headers=headers)
+                    with (
+                        urllib.request.urlopen(req, timeout=120) as response,
+                        open(target_path, "wb") as out_file,
+                    ):
+                        total_length = int(response.headers.get("Content-Length", 0))
+                        downloaded = 0
+                        chunk_size = 64 * 1024
+                        while True:
+                            chunk = response.read(chunk_size)
+                            if not chunk:
+                                break
+                            out_file.write(chunk)
+                            downloaded += len(chunk)
+                            if total_length > 0:
+                                frac = min(1.0, downloaded / total_length)
+                                on_progress(range_start + (range_end - range_start) * frac)
+
                 for index, package in enumerate(packages):
                     assert package is not None
                     start, end = index * 50.0, (index + 1) * 50.0
@@ -539,17 +612,7 @@ class TranslationService:
                     os.close(fd)
                     paths.append(path)
 
-                    def report(
-                        count: int,
-                        block_size: int,
-                        total_size: int,
-                        range_start: float = start,
-                        range_end: float = end,
-                    ) -> None:
-                        fraction = min(1.0, count * block_size / total_size) if total_size > 0 else 0
-                        on_progress(range_start + (range_end - range_start) * fraction)
-
-                    urllib.request.urlretrieve(package.links[0], path, report)
+                    _download_model_file(package.links[0], path, start, end)
                     argostranslate.package.install_from_path(path)
 
                 self.unload(force=True)
