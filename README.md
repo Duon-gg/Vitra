@@ -1,8 +1,15 @@
-# Vitra 2.0
+# Vitra 3.0
 
 **English | [Tiếng Việt](README.vi.md)**
 
-An offline-first Vietnamese ↔ English Windows translator. Select text, press a hotkey, and Vitra translates it in place when the target can be edited; otherwise it silently copies the translation to the clipboard. Version 2 adds an anti-copy browser extension, Windows UI Automation, safe clipboard transactions, and offline OCR.
+An offline-first Vietnamese ↔ English Windows translator. Select text, press a hotkey, and Vitra translates it in place when the target can be edited; otherwise it silently copies the translation to the clipboard.
+
+## What's new in 3.0
+
+- Modernized settings window with theme, HUD, sound, OCR, model, and glossary controls.
+- Floating HUD for read-only translation results.
+- Optional native Windows sound feedback.
+- Updated app icon and PyInstaller packaging metadata.
 
 ## Highlights
 

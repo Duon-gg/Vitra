@@ -1,8 +1,15 @@
-# Vitra 2.0
+# Vitra 3.0
 
 **[English](README.md) | Tiếng Việt**
 
 Công cụ dịch Việt ↔ Anh cho Windows: bôi đen nội dung, nhấn hotkey và nhận bản dịch ngay trong ứng dụng đang dùng khi ô đích có thể chỉnh sửa; nếu không an toàn để thay trực tiếp, bản dịch được copy âm thầm vào clipboard. Vitra ưu tiên xử lý offline, đồng thời có extension để đọc những website chặn copy/bôi đen và OCR cho ảnh, canvas hoặc PDF scan.
+
+## Điểm mới trong 3.0
+
+- Cửa sổ cài đặt mới với theme, HUD, âm thanh, OCR, model và glossary.
+- Floating HUD cho kết quả dịch ở nơi không thể thay trực tiếp.
+- Âm thanh phản hồi nhẹ bằng API sẵn có của Windows.
+- Cập nhật icon và metadata đóng gói PyInstaller.
 
 ## Điểm mới trong 2.0
 
@@ -41,13 +48,14 @@ Lần đầu chạy, Settings tự mở nếu thiếu model. Chọn **Tải đ�
 
 ## Cách dùng
 
-- `F2`: tự nhận diện chiều dịch.
+- `F2`: tự nhận diện chiều dịch (thay trực tiếp nếu ô nhập sửa được; nếu tài liệu chỉ đọc thì hiện cửa sổ nổi Floating HUD và copy vào clipboard).
 - `Ctrl+F2`: buộc Việt → Anh.
 - `Shift+F2`: buộc Anh → Việt.
-- Tray → **Dịch vùng màn hình (OCR)**: kéo chuột quanh ảnh/canvas/PDF scan, kết quả được copy vào clipboard.
-- Tray → **Cài đặt**: hiệu năng, model, browser bridge, OCR và glossary.
+- `Alt+F2`: phím tắt chụp nhanh vùng màn hình để dịch bằng OCR (kết quả hiển thị trên Floating HUD và copy vào clipboard).
+- Âm thanh phản hồi (`ting`) tinh tế báo hiệu khi dịch hoàn tất.
+- Tray → **Cài đặt**: cấu hình phím tắt, cửa sổ nổi, âm thanh, hiệu năng, model, browser bridge, OCR và glossary.
 
-Hotkey gốc có thể đổi trong Settings. Nếu hotkey đã là một tổ hợp, hai hotkey ép chiều sẽ không được đăng ký tự động.
+Hotkey gốc và hotkey OCR có thể đổi trong Settings. Nếu hotkey chính đã là một tổ hợp, hai hotkey ép chiều sẽ không được đăng ký tự động.
 
 ## Cài extension chống anti-copy
 
