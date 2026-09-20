@@ -14,6 +14,10 @@ def test_validation_clamps_and_generates_token() -> None:
             "browser_bridge_port": 99999,
             "browser_bridge_token": "short",
             "glossary": {" hotkey ": " phím tắt ", "": "ignored"},
+            "ocr_hotkey": "  ALT+F3  ",
+            "sound_enabled": "true",
+            "floating_hud_enabled": 1,
+            "floating_hud_timeout_seconds": 999,
         }
     )
     assert result["direction"] == "auto"
@@ -22,6 +26,11 @@ def test_validation_clamps_and_generates_token() -> None:
     assert result["browser_bridge_port"] == 65535
     assert len(result["browser_bridge_token"]) >= 24
     assert result["glossary"] == {"hotkey": "phím tắt"}
+    assert result["ocr_hotkey"] == "alt+f3"
+    assert result["sound_enabled"] is True
+    assert result["floating_hud_enabled"] is True
+    assert result["floating_hud_timeout_seconds"] == 30.0
+    assert result["theme"] == "light"
 
 
 def test_atomic_save_and_reload(tmp_path, monkeypatch) -> None:
@@ -35,3 +44,20 @@ def test_atomic_save_and_reload(tmp_path, monkeypatch) -> None:
     assert parsed["hotkey"] == "ctrl+alt+t"
     config.config = {}
     assert config.load_config()["direction"] == "vi_en"
+
+
+def test_validated_keeps_existing_v3_ui_defaults() -> None:
+    result = config._validated(
+        {
+            "theme": "dark",
+            "sound_enabled": True,
+            "floating_hud_enabled": True,
+            "floating_hud_timeout_seconds": 6,
+            "ocr_hotkey": "ALT+F2",
+        }
+    )
+    assert result["theme"] == "dark"
+    assert result["sound_enabled"] is True
+    assert result["floating_hud_enabled"] is True
+    assert result["floating_hud_timeout_seconds"] == 6.0
+    assert result["ocr_hotkey"] == "alt+f2"

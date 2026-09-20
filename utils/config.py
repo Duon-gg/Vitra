@@ -65,7 +65,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "uiautomation_enabled": True,
     "ocr_enabled": True,
     "ocr_min_confidence": 0.45,
+    "ocr_hotkey": "alt+f2",
+    "sound_enabled": True,
+    "floating_hud_enabled": True,
+    "floating_hud_timeout_seconds": 6.0,
     "normalize_accentless_vietnamese": True,
+    "theme": "light",
     "glossary": {},
 }
 
@@ -88,6 +93,9 @@ def _validated(raw: dict[str, Any] | None) -> dict[str, Any]:
     hotkey = str(result.get("hotkey", "f2")).strip().lower()
     result["hotkey"] = hotkey if 1 <= len(hotkey) <= 50 else "f2"
 
+    ocr_hotkey = str(result.get("ocr_hotkey", "alt+f2")).strip().lower()
+    result["ocr_hotkey"] = ocr_hotkey if 1 <= len(ocr_hotkey) <= 50 else "alt+f2"
+
     if result.get("direction") not in {"auto", "vi_en", "en_vi"}:
         result["direction"] = "auto"
     if result.get("performance_mode") not in {"performance", "balanced", "low_memory"}:
@@ -96,12 +104,16 @@ def _validated(raw: dict[str, Any] | None) -> dict[str, Any]:
         result["compute_type"] = "auto"
     if result.get("device") not in {"cpu", "cuda", "auto"}:
         result["device"] = "cpu"
+    if result.get("theme") not in {"light", "dark"}:
+        result["theme"] = "light"
 
     result["startup"] = bool(result.get("startup", False))
     result["model_installed"] = bool(result.get("model_installed", False))
     result["browser_bridge_enabled"] = bool(result.get("browser_bridge_enabled", True))
     result["uiautomation_enabled"] = bool(result.get("uiautomation_enabled", True))
     result["ocr_enabled"] = bool(result.get("ocr_enabled", True))
+    result["sound_enabled"] = bool(result.get("sound_enabled", True))
+    result["floating_hud_enabled"] = bool(result.get("floating_hud_enabled", True))
     result["normalize_accentless_vietnamese"] = bool(result.get("normalize_accentless_vietnamese", True))
 
     result["auto_unload_minutes"] = int(_clamp_number(result.get("auto_unload_minutes"), 30, 1, 24 * 60))
@@ -113,6 +125,9 @@ def _validated(raw: dict[str, Any] | None) -> dict[str, Any]:
         result.get("browser_extract_timeout_seconds"), 0.45, 0.1, 3.0
     )
     result["ocr_min_confidence"] = _clamp_number(result.get("ocr_min_confidence"), 0.45, 0.0, 1.0)
+    result["floating_hud_timeout_seconds"] = _clamp_number(
+        result.get("floating_hud_timeout_seconds"), 6.0, 2.0, 30.0
+    )
     result["browser_bridge_port"] = int(_clamp_number(result.get("browser_bridge_port"), 8765, 1024, 65535))
 
     token = str(result.get("browser_bridge_token", "")).strip()
