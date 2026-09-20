@@ -202,7 +202,7 @@ def acquire_selected_text() -> ClipboardSelection | None:
     """Copy selection without leaving the user's clipboard modified."""
     original = ClipboardSnapshot.capture()
     focus = FocusContext.capture()
-    sentinel = f"__VIET2EN_{uuid.uuid4().hex}__"
+    sentinel = f"__VITRA_{uuid.uuid4().hex}__"
     if not safe_copy(sentinel):
         return None
     sentinel_sequence = clipboard_sequence_number()

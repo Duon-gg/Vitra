@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vitra 3.0 GitHub Banner</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #090d16;
+            --slate-50: #f8fafc;
+            --slate-100: #f1f5f9;
+            --slate-200: #e2e8f0;
+            --slate-300: #cbd5e1;
+            --slate-400: #94a3b8;
+            --slate-700: #334155;
+            --slate-800: #1e293b;
+            --slate-900: #0f172a;
+            --cyan-400: #38bdf8;
+            --cyan-500: #0ea5e9;
+            --indigo-400: #818cf8;
+            --indigo-500: #6366f1;
+            --violet-500: #8b5cf6;
+            --emerald-400: #34d399;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            width: 1280px;
+            height: 640px;
+            background-color: var(--bg-dark);
+            background-image: 
+                radial-gradient(circle at 85% 15%, rgba(99, 102, 241, 0.18) 0%, transparent 45%),
+                radial-gradient(circle at 15% 85%, rgba(14, 165, 233, 0.12) 0%, transparent 45%),
+                radial-gradient(circle at 50% 50%, rgba(139, 92, 246, 0.05) 0%, transparent 60%);
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: var(--slate-50);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 60px 0 70px;
+            position: relative;
+        }
+
+        /* Decorative Grid Background */
+        body::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image: linear-gradient(rgba(255, 255, 255, 0.01) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(255, 255, 255, 0.01) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Left Side Content */
+        .content-left {
+            width: 530px;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+        }
+
+        .brand-header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .brand-logo {
+            width: 54px;
+            height: 54px;
+            border-radius: 12px;
+            object-fit: contain;
+            box-shadow: 0 8px 24px rgba(14, 165, 233, 0.25);
+            border: 1.5px solid rgba(56, 189, 248, 0.3);
+        }
+
+        .brand-title-wrap {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .brand-name {
+            font-size: 28px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #ffffff 30%, #a5f3fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1;
+        }
+
+        .brand-badge {
+            display: inline-flex;
+            align-items: center;
+            background: rgba(14, 165, 233, 0.12);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            color: var(--cyan-400);
+            padding: 2px 8px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+            align-self: flex-start;
+            margin-top: 4px;
+            letter-spacing: 0.5px;
+        }
+
+        .main-heading {
+            font-size: 38px;
+            font-weight: 800;
+            line-height: 1.2;
+            letter-spacing: -1px;
+            color: #ffffff;
+        }
+
+        .main-heading span {
+            background: linear-gradient(to right, var(--cyan-400), var(--indigo-400));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .tagline {
+            font-size: 16px;
+            line-height: 1.6;
+            color: var(--slate-300);
+        }
+
+        /* Features List */
+        .features-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .feature-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+        }
+
+        .feature-icon-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: rgba(30, 41, 59, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: var(--cyan-400);
+            flex-shrink: 0;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .feature-text {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .feature-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .feature-desc {
+            font-size: 13px;
+            color: var(--slate-400);
+            line-height: 1.4;
+        }
+
+        /* Technology Pills */
+        .tech-tags {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .tech-tag {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--slate-300);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .tech-tag-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+        }
+
+        /* Right Side Showcase Mockup */
+        .showcase-right {
+            width: 580px;
+            height: 480px;
+            position: relative;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Back Glow */
+        .showcase-right::before {
+            content: '';
+            position: absolute;
+            width: 350px;
+            height: 350px;
+            background: radial-gradient(circle, rgba(14, 165, 233, 0.2) 0%, rgba(99, 102, 241, 0.15) 50%, transparent 100%);
+            filter: blur(40px);
+            z-index: -1;
+        }
+
+        /* Browser Mockup Window */
+        .browser-window {
+            width: 100%;
+            height: 360px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 14px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(12px);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: absolute;
+            top: 20px;
+            left: 0;
+        }
+
+        /* Browser Header */
+        .browser-header {
+            height: 42px;
+            background: rgba(15, 23, 42, 0.9);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            display: flex;
+            align-items: center;
+            padding: 0 16px;
+            gap: 16px;
+        }
+
+        .window-dots {
+            display: flex;
+            gap: 6px;
+        }
+
+        .dot {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+        }
+
+        .dot-red { background-color: #ef4444; }
+        .dot-yellow { background-color: #f59e0b; }
+        .dot-green { background-color: #10b981; }
+
+        .browser-address-bar {
+            flex-grow: 1;
+            height: 26px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            font-size: 11px;
+            color: var(--slate-400);
+            font-family: 'JetBrains Mono', monospace;
+            gap: 6px;
+        }
+
+        .browser-address-bar svg {
+            width: 12px;
+            height: 12px;
+            fill: var(--slate-400);
+        }
+
+        /* Browser Web Page Content */
+        .browser-content {
+            padding: 24px;
+            flex-grow: 1;
+            font-size: 14px;
+            line-height: 1.6;
+            color: var(--slate-300);
+        }
+
+        .web-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .web-para {
+            margin-bottom: 16px;
+        }
+
+        /* Highlighted/Selected Text mimicking user selection */
+        .text-selection {
+            background-color: rgba(56, 189, 248, 0.25);
+            color: #ffffff;
+            border-bottom: 2px solid var(--cyan-400);
+            position: relative;
+            display: inline;
+            padding: 2px 0;
+        }
+
+        /* Vitra Floating HUD (Glassmorphic Window Overlay) */
+        .vitra-hud-window {
+            position: absolute;
+            width: 380px;
+            bottom: 30px;
+            right: -20px;
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            border-radius: 12px;
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 
+                        0 0 20px rgba(56, 189, 248, 0.15);
+            backdrop-filter: blur(16px);
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            animation: pulse-border 4s infinite alternate;
+        }
+
+        @keyframes pulse-border {
+            0% { border-color: rgba(56, 189, 248, 0.3); }
+            100% { border-color: rgba(99, 102, 241, 0.6); }
+        }
+
+        /* HUD Header */
+        .hud-header {
+            height: 34px;
+            background: rgba(30, 41, 59, 0.7);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px;
+        }
+
+        .hud-header-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            color: var(--cyan-400);
+        }
+
+        .hud-logo-mini {
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+        }
+
+        .hud-header-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .hud-timer-badge {
+            background: rgba(56, 189, 248, 0.12);
+            color: var(--cyan-400);
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            font-size: 10px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .hud-control-dots {
+            display: flex;
+            gap: 5px;
+        }
+
+        .hud-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* HUD Content */
+        .hud-content {
+            padding: 14px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .hud-box {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .hud-label {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--slate-400);
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .hud-lang-tag {
+            color: var(--cyan-400);
+            font-size: 9px;
+            background: rgba(56, 189, 248, 0.08);
+            padding: 1px 4px;
+            border-radius: 3px;
+        }
+
+        .hud-text-source {
+            font-size: 12px;
+            color: var(--slate-300);
+            background: rgba(30, 41, 59, 0.3);
+            border-radius: 6px;
+            padding: 8px 10px;
+            border-left: 2px solid var(--slate-400);
+            font-style: italic;
+        }
+
+        .hud-text-translated {
+            font-size: 14px;
+            font-weight: 600;
+            color: #ffffff;
+            background: rgba(30, 41, 59, 0.4);
+            border-radius: 6px;
+            padding: 10px 12px;
+            border-left: 3px solid var(--cyan-400);
+            line-height: 1.4;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.2);
+        }
+
+        /* Direction Indicator Arc */
+        .hud-direction-indicator {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: -4px 0;
+            color: rgba(56, 189, 248, 0.4);
+        }
+
+        .hud-direction-indicator svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        /* Mouse Cursor Vector Overlay */
+        .mouse-cursor {
+            position: absolute;
+            top: 210px;
+            left: 280px;
+            width: 18px;
+            height: 18px;
+            z-index: 12;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));
+        }
+
+        /* Hotkey Overlay Panel */
+        .hotkey-badge-floating {
+            position: absolute;
+            top: -20px;
+            left: 30px;
+            background: linear-gradient(135deg, var(--indigo-500), var(--violet-500));
+            box-shadow: 0 8px 20px rgba(99, 102, 241, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            padding: 6px 12px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            z-index: 15;
+        }
+
+        .hotkey-key {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            box-shadow: 0 2px 0 rgba(0,0,0,0.2);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Left Side Content -->
+    <div class="content-left">
+        <!-- Brand Header -->
+        <div class="brand-header">
+            <img src="icon-v3.png" alt="Vitra 3.0 Logo" class="brand-logo">
+            <div class="brand-title-wrap">
+                <div class="brand-name">Vitra Translator</div>
+                <div class="brand-badge">v3.0.0 Stable</div>
+            </div>
+        </div>
+
+        <!-- Heading & Tagline -->
+        <h1 class="main-heading">Translate Anything on Windows <span>100% Offline</span></h1>
+        <p class="tagline">An elite, private Vietnamese ↔ English desktop translation tool featuring frictionless in-place editing, screen region OCR, and intelligent anti-copy bypass.</p>
+
+        <!-- Bullet Features -->
+        <div class="features-list">
+            <!-- Feature 1 -->
+            <div class="feature-item">
+                <div class="feature-icon-wrapper">
+                    <!-- Key Icon -->
+                    <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m0 0a2 2 0 01-2 2m2-2h3.5a1.5 1.5 0 011.5 1.5v3a1.5 1.5 0 01-1.5 1.5H17m0 0a3 3 0 11-6 0M3 12h8m0 0v-3a1.5 1.5 0 00-1.5-1.5H7.5a1.5 1.5 0 00-1.5 1.5v3" />
+                    </svg>
+                </div>
+                <div class="feature-text">
+                    <span class="feature-title">In-Place Hotkey Translation</span>
+                    <span class="feature-desc">Translate and replace selected text directly in any editable app using <span style="font-family: 'JetBrains Mono', monospace; color: #fff; font-weight: 600;">F2</span>.</span>
+                </div>
+            </div>
+
+            <!-- Feature 2 -->
+            <div class="feature-item">
+                <div class="feature-icon-wrapper">
+                    <!-- Shield/Lock Icon -->
+                    <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
+                </div>
+                <div class="feature-text">
+                    <span class="feature-title">100% Offline & Private AI</span>
+                    <span class="feature-desc">Powered by local thread-safe Argos Translate & RapidOCR engines. Zero API keys.</span>
+                </div>
+            </div>
+
+            <!-- Feature 3 -->
+            <div class="feature-item">
+                <div class="feature-icon-wrapper">
+                    <!-- Eye/Layout Icon -->
+                    <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                </div>
+                <div class="feature-text">
+                    <span class="feature-title">Glassmorphic Floating HUD</span>
+                    <span class="feature-desc">Beautiful, custom dark/light overlays for read-only windows and documents.</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tech Badges -->
+        <div class="tech-tags">
+            <div class="tech-tag">
+                <div class="tech-tag-dot" style="background-color: var(--cyan-400);"></div>
+                Argos NMT
+            </div>
+            <div class="tech-tag">
+                <div class="tech-tag-dot" style="background-color: var(--indigo-400);"></div>
+                RapidOCR / ONNX
+            </div>
+            <div class="tech-tag">
+                <div class="tech-tag-dot" style="background-color: var(--emerald-400);"></div>
+                Manifest V3 Extension
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Side Interactive Showcase Mockup -->
+    <div class="showcase-right">
+        
+        <!-- Floating Active Hotkey Badge -->
+        <div class="hotkey-badge-floating">
+            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            <span>Trực quan: Nhấn <span class="hotkey-key">F2</span></span>
+        </div>
+
+        <!-- Browser Mockup -->
+        <div class="browser-window">
+            <div class="browser-header">
+                <div class="window-dots">
+                    <div class="dot dot-red"></div>
+                    <div class="dot dot-yellow"></div>
+                    <div class="dot dot-green"></div>
+                </div>
+                <div class="browser-address-bar">
+                    <!-- Padlock SVG -->
+                    <svg viewBox="0 0 24 24">
+                        <path d="M18,8H17V6A5,5,0,0,0,7,6V8H6a3,3,0,0,0-3,3V21a3,3,0,0,0,3,3H18a3,3,0,0,0,3-3V11A3,3,0,0,0,18,8ZM9,6a3,3,0,0,1,6,0V8H9ZM19,21a1,1,0,0,1-1,1H6a1,1,0,0,1-1-1V11a1,1,0,0,1,1-1H18a1,1,0,0,1,1,1Z"/>
+                    </svg>
+                    <span>https://vietnam-news.local/anti-copy-article.html</span>
+                </div>
+            </div>
+            <div class="browser-content">
+                <div class="web-title">
+                    <span>📰 Vietnam Tech Journal</span>
+                </div>
+                <p class="web-para" style="opacity: 0.6; font-size: 13px;">This webpage has disabled right-click and text copy mechanisms...</p>
+                <p class="web-para">
+                    The newly released Vitra 3.0 translator represents a milestone for desktop accessibility. 
+                    <span class="text-selection">It features a robust local extraction pipeline that easily bypasses copy restrictions.</span>
+                    This is extremely valuable for scanning dense technical reports.
+                </p>
+            </div>
+        </div>
+
+        <!-- Floating Vitra HUD Window -->
+        <div class="vitra-hud-window">
+            <div class="hud-header">
+                <div class="hud-header-left">
+                    <img src="icon-v3.png" alt="Mini Logo" class="hud-logo-mini">
+                    <span>Bản dịch Vitra</span>
+                </div>
+                <div class="hud-header-right">
+                    <span class="hud-timer-badge">⏱️ 4.8s</span>
+                    <div class="hud-control-dots">
+                        <div class="hud-dot"></div>
+                        <div class="hud-dot" style="background-color: var(--cyan-400);"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="hud-content">
+                <!-- Source Box -->
+                <div class="hud-box">
+                    <div class="hud-label">
+                        <span>Selected Text</span>
+                        <span class="hud-lang-tag">English</span>
+                    </div>
+                    <div class="hud-text-source">
+                        It features a robust local extraction pipeline that easily bypasses copy restrictions.
+                    </div>
+                </div>
+
+                <!-- Direction Indicator Arrow -->
+                <div class="hud-direction-indicator">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+                    </svg>
+                </div>
+
+                <!-- Translation Box -->
+                <div class="hud-box">
+                    <div class="hud-label">
+                        <span>Vitra Translation</span>
+                        <span class="hud-lang-tag" style="color: var(--indigo-400); background: rgba(99, 102, 241, 0.08);">Tiếng Việt</span>
+                    </div>
+                    <div class="hud-text-translated">
+                        Nó sở hữu đường truyền trích xuất cục bộ mạnh mẽ giúp dễ dàng vượt qua các hạn chế sao chép.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mouse Vector Icon overlay -->
+        <div class="mouse-cursor">
+            <svg viewBox="0 0 24 24" fill="none">
+                <path d="M4.23 2.5a.5.5 0 0 0-.73.54l3.12 17a.5.5 0 0 0 .9.2l3.41-6.14 6.14-3.41a.5.5 0 0 0-.2-.9l-17-3.12a.5.5 0 0 0-.64-.17Z" fill="#ffffff" stroke="#000000" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>
+        </div>
+
+    </div>
+
+</body>
+</html>

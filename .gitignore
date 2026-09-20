@@ -9,6 +9,7 @@ __pycache__/
 
 # Environments
 .venv/
+.venv*/
 venv/
 ENV/
 env/
@@ -17,6 +18,8 @@ env/
 build/
 dist/
 *.spec.bak
+*.bak
+*.tmp
 test-results/
 
 # App runtime logs

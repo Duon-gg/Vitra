@@ -1,4 +1,13 @@
+<p align="center">
+  <img src="assets/github-banner.png" alt="Vitra 3.0 Banner" width="100%">
+</p>
+
 # Vitra 3.0
+
+[![CI](https://github.com/Duon-gg/Vitra/actions/workflows/ci.yml/badge.svg)](https://github.com/Duon-gg/Vitra/actions/workflows/ci.yml)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/release/python-3120/)
+[![Platform Windows](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6.svg)](https://www.microsoft.com/windows)
+[![License MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 **English | [Tiếng Việt](README.vi.md)**
 
