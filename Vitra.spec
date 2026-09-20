@@ -25,8 +25,10 @@ hiddenimports = [
 # models, so collect_all remains appropriate for that small package.
 datas += collect_data_files("argostranslate")
 datas += collect_data_files("uiautomation")
+datas += collect_data_files("customtkinter")
 hiddenimports += collect_submodules("argostranslate")
 hiddenimports += collect_submodules("uiautomation")
+hiddenimports += ["customtkinter", "darkdetect"]
 
 rapid_datas, rapid_binaries, rapid_hiddenimports = collect_all("rapidocr_onnxruntime")
 datas += rapid_datas
@@ -79,7 +81,7 @@ exe = EXE(
     upx=True,
     console=False,
     disable_windowed_traceback=False,
-    icon="assets\\icon-v2.ico",
+    icon="assets\\icon-v3.ico",
     version="version_info.txt",
 )
 
