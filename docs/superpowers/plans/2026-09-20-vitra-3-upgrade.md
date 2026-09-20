@@ -45,7 +45,7 @@
 - Consumes: current project metadata from `pyproject.toml`
 - Produces: one displayed app version, available as `settings.APP_VERSION: str`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Add this to `tests/test_settings_ui.py`:
 
@@ -54,13 +54,13 @@ def test_settings_version_matches_project_metadata() -> None:
     assert settings.APP_VERSION == "3.0.0"
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `.venv\Scripts\python.exe -m pytest tests\test_settings_ui.py::test_settings_version_matches_project_metadata -q`
 
 Expected: FAIL because `settings.APP_VERSION` does not exist.
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 In `ui/settings.py`, add near imports:
 
@@ -87,7 +87,7 @@ customtkinter>=6.0.0
 darkdetect>=0.8.0
 ```
 
-- [ ] **Step 4: Run focused checks**
+- [x] **Step 4: Run focused checks**
 
 Run:
 
@@ -98,7 +98,7 @@ Run:
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bat
 git add pyproject.toml requirements.txt ui\settings.py tests\test_settings_ui.py
@@ -115,7 +115,7 @@ git commit -m "chore: align v3 metadata and dependencies"
 - Consumes: `config._validated(raw: dict[str, Any] | None) -> dict[str, Any]`
 - Produces: settings window continues to delegate clamping to config validation
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Add this to `tests/test_config.py`:
 
@@ -137,17 +137,17 @@ def test_validated_keeps_existing_v3_ui_defaults() -> None:
     assert result["ocr_hotkey"] == "alt+f2"
 ```
 
-- [ ] **Step 2: Run test to verify current behavior**
+- [x] **Step 2: Run test to verify current behavior**
 
 Run: `.venv\Scripts\python.exe -m pytest tests\test_config.py::test_validated_keeps_existing_v3_ui_defaults -q`
 
 Expected: PASS. If it passes, keep implementation unchanged.
 
-- [ ] **Step 3: Remove duplicate or brittle settings parsing only if found**
+- [x] **Step 3: Remove duplicate or brittle settings parsing only if found**
 
 If `save()` manually clamps values that `config._validated()` already clamps, delete the duplicate. Keep the existing `ValueError` for malformed glossary lines because it gives a precise user-facing error.
 
-- [ ] **Step 4: Run focused checks**
+- [x] **Step 4: Run focused checks**
 
 Run:
 
@@ -158,7 +158,7 @@ Run:
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bat
 git add ui\settings.py utils\config.py tests\test_config.py
@@ -176,7 +176,7 @@ git commit -m "fix: keep settings validation centralized"
 - Consumes: existing `build.bat` and PyInstaller spec
 - Produces: documented release command and expected artifacts
 
-- [ ] **Step 1: Create the checklist**
+- [x] **Step 1: Create the checklist**
 
 Create `docs/release-checklist.md`:
 
@@ -194,7 +194,7 @@ Create `docs/release-checklist.md`:
 9. Launch `dist\Vitra\Vitra.exe` on Windows and verify tray opens.
 ```
 
-- [ ] **Step 2: Run existing build checks without packaging**
+- [x] **Step 2: Run existing build checks without packaging**
 
 Run:
 
@@ -207,7 +207,7 @@ Run:
 
 Expected: PASS. If a check fails, fix the smallest source issue causing the failure.
 
-- [ ] **Step 3: Run JavaScript syntax checks**
+- [x] **Step 3: Run JavaScript syntax checks**
 
 Run:
 
@@ -220,17 +220,17 @@ node --check browser_extension\options.js
 
 Expected: PASS. If `node` is unavailable, record that in the checklist run notes; do not add a JS toolchain.
 
-- [ ] **Step 4: Run packaging**
+- [x] **Step 4: Run packaging**
 
 Run: `build.bat`
 
 Expected: `dist\Vitra\Vitra.exe` exists and `dist\Vitra\browser_extension\manifest.json` exists.
 
-- [ ] **Step 5: Patch only real packaging failures**
+- [x] **Step 5: Patch only real packaging failures**
 
 If PyInstaller misses existing runtime assets, patch `Vitra.spec` with the missing `collect_data_files(...)` or `hiddenimports` entry. If `build.bat` misses existing release artifacts, add a simple `copy`/`xcopy` line.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bat
 git add build.bat Vitra.spec docs\release-checklist.md
@@ -249,7 +249,7 @@ git commit -m "build: document and verify release packaging"
 - Consumes: `floating_hud.show_hud(translated_text: str, title: str = ..., position: tuple[int, int] | None = None) -> None`
 - Produces: unchanged public API
 
-- [ ] **Step 1: Add edge-position regression test**
+- [x] **Step 1: Add edge-position regression test**
 
 Add to `tests/test_floating_hud.py`:
 
@@ -260,13 +260,13 @@ def test_calculate_hud_position_handles_tiny_screen() -> None:
     assert y == 10
 ```
 
-- [ ] **Step 2: Run test to verify whether it already passes**
+- [x] **Step 2: Run test to verify whether it already passes**
 
 Run: `.venv\Scripts\python.exe -m pytest tests\test_floating_hud.py::test_calculate_hud_position_handles_tiny_screen -q`
 
 Expected: FAIL if current clamp can return negative max bounds.
 
-- [ ] **Step 3: Implement minimal clamp fix if needed**
+- [x] **Step 3: Implement minimal clamp fix if needed**
 
 In `ui/floating_hud.py`, change the clamp block to:
 
@@ -277,7 +277,7 @@ clamped_x = max(margin, min(max_x, target_x))
 clamped_y = max(margin, min(max_y, target_y))
 ```
 
-- [ ] **Step 4: Run focused checks**
+- [x] **Step 4: Run focused checks**
 
 Run:
 
@@ -288,7 +288,7 @@ Run:
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bat
 git add ui\floating_hud.py utils\sound.py tests\test_floating_hud.py tests\test_sound.py
@@ -305,7 +305,7 @@ git commit -m "fix: keep hud visible on small screens"
 - Consumes: final behavior from Tasks 1-4
 - Produces: docs matching shipped version
 
-- [ ] **Step 1: Update English README**
+- [x] **Step 1: Update English README**
 
 Change title to:
 
@@ -324,7 +324,7 @@ Add a short “What’s new in 3.0” section containing only shipped items:
 - Updated app icon and PyInstaller packaging metadata.
 ```
 
-- [ ] **Step 2: Update Vietnamese README**
+- [x] **Step 2: Update Vietnamese README**
 
 Change title to:
 
@@ -343,7 +343,7 @@ Add:
 - Cập nhật icon và metadata đóng gói PyInstaller.
 ```
 
-- [ ] **Step 3: Run docs-safe checks**
+- [x] **Step 3: Run docs-safe checks**
 
 Run:
 
@@ -354,7 +354,7 @@ Run:
 
 Expected: PASS.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bat
 git add README.md README.vi.md
@@ -370,7 +370,7 @@ git commit -m "docs: update vitra 3 release notes"
 - Consumes: all previous tasks
 - Produces: a release-ready branch
 
-- [ ] **Step 1: Run full Python checks**
+- [x] **Step 1: Run full Python checks**
 
 Run:
 
@@ -383,7 +383,7 @@ Run:
 
 Expected: PASS.
 
-- [ ] **Step 2: Run extension checks**
+- [x] **Step 2: Run extension checks**
 
 Run:
 
@@ -396,7 +396,7 @@ node --check browser_extension\options.js
 
 Expected: PASS or note `node` missing.
 
-- [ ] **Step 3: Build release**
+- [x] **Step 3: Build release**
 
 Run: `build.bat`
 
@@ -406,7 +406,7 @@ Expected:
 Build completed: dist\Vitra\Vitra.exe
 ```
 
-- [ ] **Step 4: Commit final checklist notes if any**
+- [x] **Step 4: Commit final checklist notes if any**
 
 If the checklist gained concrete notes, commit them:
 
