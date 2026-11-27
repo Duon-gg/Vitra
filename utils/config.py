@@ -128,7 +128,7 @@ def _validated(raw: dict[str, Any] | None) -> dict[str, Any]:
     result["floating_hud_timeout_seconds"] = _clamp_number(
         result.get("floating_hud_timeout_seconds"), 6.0, 2.0, 30.0
     )
-    result["browser_bridge_port"] = int(_clamp_number(result.get("browser_bridge_port"), 8765, 1024, 65535))
+    result["browser_bridge_port"] = int(_clamp_number(result.get("browser_bridge_port"), 8765, 1, 65535))
 
     token = str(result.get("browser_bridge_token", "")).strip()
     result["browser_bridge_token"] = token if len(token) >= 24 else secrets.token_urlsafe(32)

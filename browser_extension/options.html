@@ -8,26 +8,31 @@
     body { max-width: 720px; margin: 48px auto; padding: 0 20px; font: 15px/1.55 system-ui; color: #e2e8f0; background: #07111f; }
     section { padding: 24px; border: 1px solid #263750; border-radius: 18px; background: #0f1d30; }
     label { display: block; margin: 15px 0 6px; font-weight: 700; }
-    input[type="text"], input[type="number"] { width: 100%; padding: 11px; border: 1px solid #40516b; border-radius: 9px; color: #fff; background: #07111f; box-sizing: border-box; }
+    input[type="text"], input[type="number"] { width: 100%; padding: 11px; border: 1px solid #73859d; border-radius: 9px; color: #fff; background: #07111f; box-sizing: border-box; }
     .check { display: flex; gap: 9px; align-items: center; font-weight: 500; }
-    button { margin-top: 20px; padding: 11px 18px; border: 0; border-radius: 10px; font-weight: 800; background: #38bdf8; cursor: pointer; }
+    button { margin-top: 20px; padding: 11px 18px; border: 0; border-radius: 10px; font-weight: 800; color: #07111f; background: #38bdf8; cursor: pointer; }
     #status { margin-left: 12px; color: #6ee7b7; }
+    #port-error, #status.error { color: #fca5a5; }
+    #port-error { display: block; }
     code { color: #bae6fd; }
+    h1, button { display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; }
+    label svg { vertical-align: middle; margin-right: 5px; }
   </style>
 </head>
 <body>
-  <h1>Vitra Bridge</h1>
+  <h1><img width="28" height="28" src="icons/icon48.png" alt=""> Vitra Bridge</h1>
   <p>Sao chép token và port từ phần Cài đặt của Vitra Desktop. Với file HTML cục bộ, bật “Allow access to file URLs” trong trang chi tiết extension.</p>
   <section>
     <label class="check"><input id="enabled" type="checkbox"> Bật kết nối với Vitra Desktop</label>
-    <label for="port">Port localhost</label>
-    <input id="port" type="number" min="1024" max="65535">
-    <label for="token">Bridge token</label>
+    <label for="port"><svg aria-hidden="true" width="18" height="18"><use href="icons/controls.svg#plug"/></svg>Port localhost</label>
+    <input id="port" type="number" required min="1" max="65535" step="1" aria-describedby="port-error">
+    <span id="port-error" role="alert"></span>
+    <label for="token"><svg aria-hidden="true" width="18" height="18"><use href="icons/controls.svg#key-round"/></svg>Bridge token</label>
     <input id="token" type="text" autocomplete="off" spellcheck="false">
     <label class="check"><input id="unlockAntiCopy" type="checkbox"> Gỡ chặn copy/paste/bôi đen</label>
     <label class="check"><input id="hoverFallback" type="checkbox"> Nếu không bôi đen được, lấy đoạn dưới con trỏ</label>
     <label class="check"><input id="replaceReadonly" type="checkbox"> Cho phép thay text chỉ đọc trong DOM của trang</label>
-    <button id="save" type="button">Lưu và kết nối lại</button><span id="status"></span>
+    <button id="save" type="button"><svg aria-hidden="true" width="18" height="18"><use href="icons/controls.svg#save"/></svg>Lưu và kết nối lại</button><span id="status" role="status"></span>
   </section>
   <script src="options.js"></script>
 </body>
