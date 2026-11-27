@@ -476,20 +476,21 @@ class TranslationService:
         trailing_ws = source[len(source.rstrip()) :]
         return f"{leading_ws}{stripped_target}{trailing_ws}"
 
-    def translate(self, text: str, direction: str | Direction | None = None) -> str:
-        if not text or not text.strip():
-            return text
-
+    def resolve_direction(self, text: str, direction: str | Direction | None) -> Direction:
         if direction is None or direction == "auto":
             configured = config.config.get("direction", "auto")
-            resolved = (
+            return (
                 Direction(configured)
                 if configured in {Direction.VI_EN.value, Direction.EN_VI.value}
                 else self.detect_direction(text)
             )
-        else:
-            resolved = direction if isinstance(direction, Direction) else Direction(direction)
+        return Direction(direction)
 
+    def translate(self, text: str, direction: str | Direction | None = None) -> str:
+        if not text or not text.strip():
+            return text
+
+        resolved = self.resolve_direction(text, direction)
         self._load_direction(resolved)
         with self._condition:
             translator = self._translators[resolved]

@@ -17,6 +17,7 @@ hiddenimports = [
     "pyperclip",
     "pystray._win32",
     "win32clipboard",
+    "win32timezone",  # Loaded dynamically by pywin32 when CredRead returns a timestamp.
     "websockets.sync.server",
 ]
 

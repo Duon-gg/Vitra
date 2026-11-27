@@ -5,12 +5,14 @@ from __future__ import annotations
 import logging
 import threading
 from collections.abc import Callable
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pystray
 from PIL import Image, ImageDraw
 
-from core import browser_bridge, engine
+from core import browser_bridge, cloudflare, engine
+from ui.fluent_icons import glyph
 from utils import config
 
 LOGGER = logging.getLogger("vitra.tray")
@@ -41,6 +43,8 @@ def create_image(is_busy: bool = False) -> Image.Image:
         center_x = width - radius - 2
         center_y = height - radius - 2
         draw.ellipse((center_x - radius, center_y - radius, center_x + radius, center_y + radius), fill=(245, 158, 11, 255), outline=(254, 243, 199, 255), width=1)
+        badge = glyph("hourglass", "#231606", radius + 1)
+        image.alpha_composite(badge, (center_x - badge.width // 2, center_y - badge.height // 2))
     return image
 
 
@@ -61,7 +65,7 @@ def update_tray_state() -> None:
             "installing": "đang cài",
             "error": "lỗi",
         }
-        bridge_status = "browser ✓" if browser_bridge.BRIDGE.connected else "browser –"
+        bridge_status = "browser đã kết nối" if browser_bridge.BRIDGE.connected else "browser chưa kết nối"
         enabled_label = "bật" if enabled else "tắt"
         hotkey = str(config.config.get("hotkey", "f2")).upper()
         icon.title = (
@@ -79,6 +83,25 @@ def notify(title: str, message: str) -> None:
             tray_icon.notify(message, title)
         except Exception:
             LOGGER.exception("Unable to show tray notification")
+
+
+_quota_warning_day: date | None = None
+LOW_QUOTA_FRACTION = 0.20
+
+
+def read_daily_usage(day: date) -> float:
+    """Warn once per UTC quota day during this run, across HUD and settings reads."""
+    global _quota_warning_day
+    used = cloudflare.daily_neurons(day)
+    remaining = max(0.0, cloudflare.DAILY_FREE_NEURONS - used) / cloudflare.DAILY_FREE_NEURONS
+    if remaining < LOW_QUOTA_FRACTION and day == datetime.now(UTC).date():
+        with _state_lock:
+            if _quota_warning_day == day:
+                return used
+            _quota_warning_day = day
+        percent = f"{remaining:.2%}".replace(".", ",")
+        notify("Vitra · Hạn mức AI dưới 20%", f"Workers AI còn {percent} hạn mức miễn phí hôm nay.")
+    return used
 
 
 def set_translating_state(state: bool) -> None:
