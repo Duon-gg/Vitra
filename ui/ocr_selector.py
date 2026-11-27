@@ -5,6 +5,13 @@ from __future__ import annotations
 import tkinter as tk
 from collections.abc import Callable
 
+import win32con
+import win32gui
+from PIL import ImageTk
+
+from ui.fluent_icons import glyph
+from ui.typography import BODY
+
 
 def select_screen_region(root: tk.Misc, on_selected: Callable[[tuple[int, int, int, int]], None]) -> None:
     overlay = tk.Toplevel(root)
@@ -16,13 +23,26 @@ def select_screen_region(root: tk.Misc, on_selected: Callable[[tuple[int, int, i
 
     canvas = tk.Canvas(overlay, bg="#08111f", highlightthickness=0, cursor="crosshair")
     canvas.pack(fill=tk.BOTH, expand=True)
-    canvas.create_text(
-        overlay.winfo_screenwidth() // 2,
-        44,
-        text="Kéo chuột quanh vùng cần dịch • Esc để hủy",
-        fill="white",
-        font=("Segoe UI", 15, "bold"),
-    )
+    hint = tk.Toplevel(overlay)
+    hint.withdraw()
+    hint.overrideredirect(True)
+    hint.attributes("-topmost", True)
+    scan_icon = ImageTk.PhotoImage(glyph("scan-text", "#FFFFFF", 24), master=hint)
+    label = tk.Label(hint, text="Kéo chuột quanh vùng cần dịch • Esc để hủy",
+                     image=scan_icon, compound="left", padx=12, pady=6,
+                     font=(BODY, 15, "bold"), fg="#FFFFFF", bg="#172337")
+    label.image = scan_icon  # type: ignore[attr-defined]  # Keep the Tk image alive.
+    label.pack()
+    hint.update_idletasks()
+    x = overlay.winfo_rootx() + (overlay.winfo_width() - hint.winfo_reqwidth()) // 2
+    y = overlay.winfo_rooty() + 16
+    hint.geometry(f"+{x}+{y}")
+    hwnd = win32gui.GetAncestor(hint.winfo_id(), win32con.GA_ROOT)
+    style = win32gui.GetWindowLong(hwnd, win32con.GWL_EXSTYLE)
+    win32gui.SetWindowLong(hwnd, win32con.GWL_EXSTYLE, style | win32con.WS_EX_LAYERED
+                           | win32con.WS_EX_TRANSPARENT | win32con.WS_EX_NOACTIVATE)
+    win32gui.SetLayeredWindowAttributes(hwnd, 0, 255, win32con.LWA_ALPHA)
+    hint.deiconify()
 
     start: dict[str, int | None] = {"x": None, "y": None, "rect": None}
 
@@ -30,6 +50,7 @@ def select_screen_region(root: tk.Misc, on_selected: Callable[[tuple[int, int, i
         overlay.destroy()
 
     def mouse_down(event: tk.Event) -> None:
+        hint.withdraw()
         start["x"], start["y"] = event.x, event.y
         if start["rect"] is not None:
             canvas.delete(start["rect"])

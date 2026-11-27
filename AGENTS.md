@@ -37,9 +37,18 @@ After updating Vitra, run the relevant checks, restart the local app from this c
 - **M4** Canh các khối theo cùng lưới, ưu tiên bước 4/8 px cho khoảng cách mới. Đối chiếu với padding và khoảng cách thực tế của component hiện có.
 - **M5** Tối đa hai họ chữ trên mỗi giao diện, phân cấp rõ tiêu đề trang, tiêu đề nhóm, nội dung và chú thích. Kiểm tra dấu tiếng Việt ở cỡ hiển thị thật.
 
-### Đo và báo cáo
+### Bố cục desktop
 
 **Bố cục Cài đặt (#1–#5).** Ghim footer Lưu/Đóng bên ngoài vùng cuộn và dành đủ chiều cao cho cả hai nút trước khi bố trí điều hướng. Trang mới dùng chung `add_action_card`. Cho cột nhãn co giãn, tính độ rộng xuống dòng theo không gian thực có sau khi đổi kích thước hoặc DPI, và để chiều cao hàng tăng theo chữ. Khi thiếu chiều ngang, chuyển cụm điều khiển xuống dưới nhãn và cho các nút xếp thành nhiều hàng. Đo lại toàn bộ ma trận bên dưới khi thay layout chung.
+
+**Vị trí HUD (#7).** Ghi tọa độ con trỏ ngay khi nhận F2. Trước khi dịch, lấy hình chữ nhật bao tất cả các dòng được chọn từ UI Automation, hoặc dùng vùng người dùng khoanh với OCR. Khi thiếu tọa độ vùng chọn, tạo vùng ảo 300 × 20 px logic quanh vị trí con trỏ đã ghi.
+
+- Dùng vùng làm việc và DPI của màn chứa vùng chọn. Quy đổi khoảng cách 8 px logic sang pixel của màn đó. Dành chỗ theo kích thước tối đa của HUD để kết quả dài thêm vẫn giữ nguyên điểm neo.
+- Thử lần lượt dưới, trên, phải, trái. Khi đặt trên hoặc dưới, căn theo mép trái vùng chọn và chỉ dịch ngang vừa đủ để HUD nằm trong vùng làm việc.
+- Chọn vị trí đầu tiên nằm trọn vùng làm việc và tránh được vùng đọc. Nếu cả bốn phía đều thiếu chỗ, xét các vị trí đã dịch vào màn cùng bốn góc, rồi chọn vị trí có diện tích giao với vùng đọc nhỏ nhất.
+- Khi sửa thuật toán, chạy các ca bốn góc màn, chọn nhiều dòng, thiếu tọa độ, kết quả dài thêm và màn phụ khác DPI trong `tests/test_hud_position.py`.
+
+### Đo và báo cáo
 
 - Đo sáu trang Cài đặt ở 820×640 (tối thiểu), 1280×800 và phóng to tối đa trên màn 1920×1080. Ghi kích thước vùng khách thực tế sau phần dành cho thanh tác vụ và khung cửa sổ.
 - Kiểm tra Windows scaling 100%, 125%, 150%, ưu tiên chữ bị cắt, nút tràn và icon mờ. Ghi riêng DPI hệ điều hành và hệ số render mô phỏng. Đo A1 ở cả theme sáng và tối.

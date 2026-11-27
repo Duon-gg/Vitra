@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-from ui.floating_hud import calculate_hud_position
+from unittest.mock import Mock
+
+from ui import floating_hud
+from ui.floating_hud import FloatingHUD, calculate_hud_position
 
 
 def test_calculate_hud_position_normal() -> None:
@@ -39,3 +42,68 @@ def test_calculate_hud_position_handles_tiny_screen() -> None:
     x, y = calculate_hud_position(5, 5, 400, 300, 320, 240, margin=10)
     assert x == 10
     assert y == 10
+
+def test_ai_runs_only_on_click_and_displays_result(monkeypatch):
+    root = Mock()
+    hud = FloatingHUD(root)
+    render = Mock()
+    monkeypatch.setattr(hud, "_render_window", render)
+    hud._ai_btn = Mock()
+    hud._timer_label = Mock()
+    retry = Mock(return_value="AI result")
+    hud.show("Offline result", retry=retry)
+    root.after.call_args.args[1]()
+    retry.assert_not_called()
+    monkeypatch.setattr(floating_hud.threading, "Thread", lambda *, target, **_: Mock(start=target))
+    usage = Mock(return_value=2.38)
+    monkeypatch.setattr(floating_hud.cloudflare, "daily_neurons", usage)
+    hud._on_ai_clicked()
+    root.after.call_args.args[1]()
+    retry.assert_called_once_with()
+    usage.assert_called_once()
+    quota = render.call_args.kwargs["quota"]
+    assert quota.result() == "Hạn mức còn 99,98%"
+    render.assert_called_with("AI result", "Bản dịch AI · SEA-LION", None, quota=quota)
+
+
+def test_ai_failure_keeps_offline_text_and_close_cancels_pending_ui(monkeypatch):
+    root = Mock()
+    root.after.return_value = "pending"
+    hud = FloatingHUD(root)
+    hud._current_text = "Offline result"
+    hud._ai_btn = Mock()
+    hud._title_label = Mock()
+    hud._timer_label = Mock()
+    hud._retry = Mock(side_effect=RuntimeError("Hết hạn mức"))
+    monkeypatch.setattr(floating_hud.threading, "Thread", lambda *, target, **_: Mock(start=target))
+    hud._on_ai_clicked()
+    root.after.call_args.args[1]()
+    assert hud._current_text == "Offline result"
+    assert hud._title_label.config.call_args.kwargs["text"] == "Hết hạn mức"
+    hud._on_ai_clicked()
+    hud.close()
+    root.after_cancel.assert_called_with("pending")
+    assert hud._retry is None
+
+
+def test_hide_future_results_persists_and_suppresses_queued_hud(monkeypatch):
+    root = Mock()
+    hud = FloatingHUD(root)
+    hud.window = Mock()
+    save = Mock()
+    monkeypatch.setattr(floating_hud.config, "save_config", save)
+    render = Mock()
+    monkeypatch.setattr(hud, "_render_window", render)
+    hud.show("first", ai_result=True)
+    queued = root.after.call_args.args[1]
+    hud._hide_future_results()
+    assert floating_hud.config.config["floating_hud_enabled"] is False
+    save.assert_called_once_with()
+    hud.window.withdraw.assert_called_once()
+    queued()
+    usage = Mock()
+    monkeypatch.setattr(hud, "_load_quota", usage)
+    hud.show("second", ai_result=True)
+    usage.assert_called_once_with()
+    render.assert_not_called()
+    assert root.after.call_count == 1

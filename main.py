@@ -7,8 +7,11 @@ import logging
 import sys
 import threading
 import tkinter as tk
+from collections.abc import Callable
+from functools import partial
 
 import keyboard
+import win32api
 from PIL import ImageGrab
 
 from utils import config
@@ -16,7 +19,7 @@ from utils import config
 config.load_config()
 config.configure_runtime_environment()
 
-from core import browser_bridge, clipboard, engine, ocr, uiautomation_reader  # noqa: E402
+from core import browser_bridge, clipboard, cloudflare, engine, ocr, uiautomation_reader  # noqa: E402
 from ui import floating_hud, ocr_selector, settings, tray  # noqa: E402
 from utils import sound  # noqa: E402
 from utils.logging_setup import configure_logging  # noqa: E402
@@ -86,85 +89,81 @@ class VitraApplication:
         translated = engine.translate_text(body, direction)
         return leading + translated.strip() + trailing
 
-    def _translate_from_browser(self, direction: str | None) -> bool:
-        selection = browser_bridge.BRIDGE.extract_selection()
-        if selection is None:
-            return False
-        translated = self._translate_preserving_whitespace(selection.text, direction)
-        if not translated or translated.strip() == selection.text.strip():
-            tray.notify("Vitra", "Bản dịch không thay đổi")
-            return True
-        if not browser_bridge.BRIDGE.apply_translation(selection, translated):
-            clipboard.safe_copy(translated)
-            floating_hud.show_hud(translated, "Bản dịch Trình duyệt")
-        sound.play_success_sound()
-        return True
+    @staticmethod
+    def _show_result(source: str, translated: str, direction: str | None,
+                     title: str = "Bản dịch Vitra", position: tuple[int, int] | None = None,
+                     bounds: tuple[int, int, int, int] | None = None) -> None:
+        resolved = engine.SERVICE.resolve_direction(source.strip(), direction)
+        floating_hud.show_hud(translated, title, position, retry=partial(cloudflare.translate, source, resolved), bounds=bounds)
 
-    def _translate_from_uia(self, direction: str | None) -> bool:
-        selection = uiautomation_reader.extract_selected_text()
-        if selection is None:
-            return False
-        # Capture the target before model inference. A cold translation can take
-        # several seconds, so pasting must be rejected if the user moved away.
-        focus = clipboard.FocusContext.capture()
-        translated = self._translate_preserving_whitespace(selection.text, direction)
-        if not translated or translated.strip() == selection.text.strip():
-            tray.notify("Vitra", "Bản dịch không thay đổi")
-            return True
-
-        clipboard_selection = clipboard.ClipboardSelection(selection.text, focus)
-        if not uiautomation_reader.selection_is_still_focused(selection) or not clipboard.paste_translation(
-            clipboard_selection, translated
-        ):
-            clipboard.safe_copy(translated)
-            floating_hud.show_hud(translated, "Bản dịch Vitra")
-        sound.play_success_sound()
-        return True
-
-    def _translation_pipeline(self, direction: str | None) -> bool:
+    @staticmethod
+    def _selected_target() -> tuple[str, Callable[[str], bool], tuple[int, int, int, int] | None] | None:
         try:
-            if self._translate_from_browser(direction):
-                return True
+            browser = browser_bridge.BRIDGE.extract_selection()
+            if browser is not None:
+                uia = uiautomation_reader.extract_selected_text()
+                bounds = uia.bounds if uia and uia.text.strip() == browser.text.strip() else None
+                return browser.text, partial(browser_bridge.BRIDGE.apply_translation, browser), bounds
         except Exception:
-            LOGGER.exception("Browser translation path failed")
+            LOGGER.exception("Browser selection failed")
 
         try:
-            if self._translate_from_uia(direction):
-                return True
+            uia = uiautomation_reader.extract_selected_text()
+            if uia is not None:
+                original = clipboard.ClipboardSelection(uia.text, clipboard.FocusContext.capture())
+
+                def paste_uia(text: str) -> bool:
+                    assert uia is not None
+                    return (uiautomation_reader.selection_is_still_focused(uia)
+                            and clipboard.paste_translation(original, text))
+
+                return uia.text, paste_uia, uia.bounds
         except Exception:
-            LOGGER.exception("UI Automation translation path failed")
+            LOGGER.exception("UI Automation selection failed")
 
-        translated_result: list[str] = []
+        selection = clipboard.acquire_selected_text()
+        if selection is None:
+            return None
+        return selection.text, partial(clipboard.paste_translation, selection), None
 
-        def do_translate(text: str) -> str:
-            res = engine.translate_text(text, direction)
-            translated_result.append(res)
-            return res
-
-        success = clipboard.execute_translation_cycle(
-            do_translate,
-            tray.notify,
-        )
-        if success:
-            sound.play_success_sound()
-        elif translated_result:
-            sound.play_success_sound()
-            floating_hud.show_hud(translated_result[-1], "Bản dịch Vitra")
-            return True
-        return success
+    def _translation_pipeline(self, direction: str | None, cursor: tuple[int, int]) -> bool:
+        target = self._selected_target()
+        if target is None:
+            return False
+        source, replace_selection, bounds = target
+        leading, body, trailing = clipboard.smart_strip(source)
+        resolved = engine.SERVICE.resolve_direction(body, direction)
+        translated, used_ai = cloudflare.translate_selection(body, resolved)
+        result = leading + translated.strip() + trailing
+        if translated.strip() != body and translated.strip():
+            try:
+                applied = replace_selection(result)
+            except Exception:
+                LOGGER.exception("Unable to apply translation")
+                applied = False
+            if not applied:
+                clipboard.safe_copy(result)
+        if used_ai:
+            floating_hud.show_hud(result, "Bản dịch AI · SEA-LION", ai_result=True, position=cursor, bounds=bounds)
+        else:
+            self._show_result(source, result, resolved, "Bản dịch offline · Argos", cursor, bounds)
+        sound.play_success_sound()
+        return True
 
     def translate_action(self, direction: str | None) -> None:
         if not tray.is_enabled or not self._translation_lock.acquire(blocking=False):
             return
+        cursor = win32api.GetCursorPos()
         tray.set_translating_state(True)
 
         def worker() -> None:
             success = False
             try:
-                success = self._translation_pipeline(direction)
+                success = self._translation_pipeline(direction, cursor)
             except Exception as exc:
                 LOGGER.exception("Translation pipeline failed")
                 tray.notify("Vitra", f"Lỗi dịch: {str(exc)[:90]}")
+                return
             finally:
                 tray.set_translating_state(False)
                 self._translation_lock.release()
@@ -191,8 +190,7 @@ class VitraApplication:
                 translated = self._translate_preserving_whitespace(result.text, None)
                 clipboard.safe_copy(translated)
                 sound.play_notify_sound()
-                hud_pos = (bbox[0], bbox[3] + 8) if len(bbox) >= 4 else None
-                floating_hud.show_hud(translated, "Bản dịch Vitra (OCR)", position=hud_pos)
+                self._show_result(result.text, translated, None, "Bản dịch Vitra (OCR)", bounds=bbox)
             except Exception as exc:
                 LOGGER.exception("OCR flow failed")
                 tray.notify("Vitra OCR", f"Lỗi OCR: {str(exc)[:90]}")
@@ -230,6 +228,7 @@ class VitraApplication:
         LOGGER.info("Starting Vitra")
         self.root = tk.Tk()
         self.root.withdraw()
+        self.root.iconbitmap(default=str(tray.ICON_PATH))
         self.root.protocol("WM_DELETE_WINDOW", self.quit)
 
         floating_hud.init_hud(self.root)

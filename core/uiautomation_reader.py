@@ -6,6 +6,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
+from ui.hud_position import Rect, union_rects
 from utils import config
 
 LOGGER = logging.getLogger("vitra.uiautomation")
@@ -16,6 +17,7 @@ class UIASelection:
     text: str
     control_key: tuple[Any, ...]
     control_name: str
+    bounds: Rect | None = None
 
 
 def _control_key(control: Any) -> tuple[Any, ...]:
@@ -47,7 +49,13 @@ def extract_selected_text(max_ancestors: int = 6) -> UIASelection | None:
                     for text_range in ranges:
                         text = text_range.GetText(-1)
                         if text and text.strip():
+                            try:
+                                bounds = union_rects((int(r.left), int(r.top), int(r.right), int(r.bottom))
+                                                     for run in ranges for r in run.GetBoundingRectangles())
+                            except Exception:
+                                bounds = None
                             return UIASelection(
+                                bounds=bounds,
                                 text=text,
                                 control_key=_control_key(control),
                                 control_name=str(getattr(control, "Name", "")),
