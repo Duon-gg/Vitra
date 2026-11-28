@@ -40,3 +40,6 @@ config.json
 # AI instruction/prompt files
 Cleanup for git.md
 MD request/
+
+# Design-time motion tooling
+scripts/motion/node_modules/
