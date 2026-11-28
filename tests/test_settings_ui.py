@@ -16,6 +16,21 @@ def desktop_root():
     root.destroy()
 
 
+def test_switch_caption_tracks_clicks_and_shared_config(desktop_root):
+    value = tk.BooleanVar(master=desktop_root, value=False)
+    switches = [settings._SettingsSwitch(desktop_root, value) for _ in range(2)]
+    try:
+        assert all(switch._text_label.cget("text") == "Tắt" for switch in switches)
+        switches[0].toggle()
+        assert value.get()
+        assert all(switch._text_label.cget("text") == "Bật" for switch in switches)
+        value.set(False)
+        assert all(switch._text_label.cget("text") == "Tắt" for switch in switches)
+    finally:
+        for switch in switches:
+            switch.destroy()
+
+
 def test_settings_window_initialization(monkeypatch, desktop_root):
     import time
 

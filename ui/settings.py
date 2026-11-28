@@ -15,8 +15,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 import customtkinter as ctk
-from customtkinter.windows.widgets.core_rendering import DrawEngine
-from PIL import Image
+from PIL import Image, ImageDraw, ImageTk
 
 from core import clipboard, cloudflare, engine
 from ui import tray
@@ -138,22 +137,64 @@ class _ActionCard(tk.Canvas):
 
 
 class _SettingsSwitch(ctk.CTkSwitch):
+    """A labelled switch using the same state and input bindings as CTkSwitch."""
+
+    def __init__(self, parent, variable):
+        super().__init__(parent, variable=variable, text="", font=(BODY, 12),
+                         width=80, height=28, switch_width=40, switch_height=20,
+                         fg_color=("#64748B", "#A9A9A9"), progress_color=("#005BD3", "#4CC2FF"))
+        self._text_label.grid_configure(column=0, sticky="e")
+        self._canvas.grid_configure(column=2, sticky="e")
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_columnconfigure(2, weight=0)
+        self._canvas.configure(takefocus=True)
+        self._canvas.bind("<space>", self.toggle)
+        self._canvas.bind("<Return>", self.toggle)
+        self._canvas.bind("<FocusIn>", lambda _: self._draw())
+        self._canvas.bind("<FocusOut>", lambda _: self._draw())
+
+    def _on_enter(self, event=None):
+        self._hover_state = True
+        self._draw()
+
+    def _on_leave(self, event=None):
+        self._hover_state = False
+        self._draw()
+
     def _draw(self, no_color_updates=False):
-        light = self._get_appearance_mode() == "light"
         on = self._check_state
-        self._border_width = 1 if light else 0
-        self._border_color = "#005BD3" if on else "#64748B"
-        self._fg_color = ("#005BD3" if on else self._apply_appearance_mode(self._bg_color), "#475569")
-        self._progress_color = ("#005BD3", "#1768C4")
-        self._button_color = ("#FFFFFF" if on else "#64748B", "#F1F5F9")
-        self._button_hover_color = ("#EFF6FF" if on else "#475569", "#FFFFFF")
-        super()._draw()
-        if light:
-            # Leave track visible all around the thumb, including at both endpoints.
-            bounds = self._canvas.bbox("slider_parts")
-            if bounds:
-                left, top, right, bottom = bounds
-                self._canvas.scale("slider_parts", (left + right) / 2, (top + bottom) / 2, .68, .68)
+        bg = self._apply_appearance_mode(self._bg_color)
+        accent = self._apply_appearance_mode(self._progress_color)
+        outline = self._apply_appearance_mode(self._fg_color)
+        self._button_color = ("#FFFFFF", "#14232B") if on else ("#64748B", "#CCCCCC")
+        thumb = self._apply_appearance_mode(self._button_color)
+        width = max(1, round(self._apply_widget_scaling(self._switch_width)))
+        height = max(1, round(self._apply_widget_scaling(self._switch_height)))
+        self._bg_canvas.configure(bg=bg)
+        self._canvas.configure(bg=bg)
+        self._text_label.configure(text="Bật" if on else "Tắt", bg=bg,
+                                   fg=self._apply_appearance_mode(self._text_color))
+        key = (width, height, on, bg, accent, outline, thumb, self._hover_state, self._canvas.focus_get() is self._canvas)
+        if key == getattr(self, "_paint_key", None):
+            return
+        self._paint_key = key
+        factor = 4
+        w, h = width * factor, height * factor
+        image = Image.new("RGBA", (w, h))
+        draw = ImageDraw.Draw(image)
+        stroke = max(1, round(h / 20))
+        draw.rounded_rectangle((0, 0, w-1, h-1), radius=h//2, fill=accent if on else None,
+                               outline=accent if on else outline, width=stroke)
+        radius = h * (.34 if self._hover_state else .30)
+        cx, cy = (w - h/2 if on else h/2), h/2
+        draw.ellipse((cx-radius, cy-radius, cx+radius, cy+radius), fill=thumb)
+        if key[-1]:
+            draw.rounded_rectangle((stroke, stroke, w-1-stroke, h-1-stroke),
+                                   radius=h//2-stroke, outline=thumb, width=stroke)
+        self._track_photo = ImageTk.PhotoImage(image.resize((width, height), Image.Resampling.LANCZOS),
+                                               master=self._canvas)
+        self._canvas.delete("track")
+        self._canvas.create_image(0, 0, anchor="nw", image=self._track_photo, tags="track")
 
 
 def _scrollbar_style(parent):
@@ -242,16 +283,10 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
     current_theme = str(config.config.get("theme", "light")).lower()
     ctk.set_appearance_mode(current_theme)
     ctk.set_default_color_theme("blue")
-    # Native canvas polygons avoid building several font glyphs for each rounded corner.
-    DrawEngine.preferred_drawing_method = "polygon_shapes"
     ctk.ThemeManager.theme["CTkFont"]["family"] = BODY
     theme = ctk.ThemeManager.theme
     theme["CTkButton"].update(fg_color="#005BD3", hover_color="#004EB8",
                               text_color="#FFFFFF", text_color_disabled="#E2E8F0")
-    theme["CTkSwitch"].update(fg_color=("#CBD5E1", "#475569"), border_width=0,
-                              button_color=("#334155", "#F1F5F9"),
-                              button_hover_color=("#1E293B", "#FFFFFF"),
-                              progress_color=("#69B2FF", "#1768C4"))
     theme["CTkEntry"].update(border_color=("#718096", "#8393A8"),
                              placeholder_text_color=("#475569", "#CBD5E1"))
     theme["CTkProgressBar"]["fg_color"] = ("#DCE4ED", "#334155")
@@ -704,13 +739,7 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
         )
 
         def build_accent_switch(box: tk.Misc) -> ctk.CTkBaseClass:
-            return _SettingsSwitch(
-                box,
-                text="",
-                variable=normalize_accentless_var,
-                switch_width=42, switch_height=22, corner_radius=9,
-                width=46,
-            )
+            return _SettingsSwitch(box, normalize_accentless_var)
 
         add_action_card(
             translation,
@@ -729,17 +758,10 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
 
         behavior = settings_group(p_gen, "Ứng dụng")
         add_action_card(behavior, "app-window", "Cửa sổ dịch", "",
-                        lambda box: _SettingsSwitch(box, text="", variable=hud_var, width=46,
-                                                  switch_width=42, switch_height=22, corner_radius=9))
+                        lambda box: _SettingsSwitch(box, hud_var))
 
         def build_startup_switch(box: tk.Misc) -> ctk.CTkBaseClass:
-            return _SettingsSwitch(
-                box,
-                text="",
-                variable=startup_var,
-                switch_width=42, switch_height=22, corner_radius=9,
-                width=46,
-            )
+            return _SettingsSwitch(box, startup_var)
 
         add_action_card(
             behavior,
@@ -967,13 +989,7 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
         add_action_card(p_app, "palette", "Chủ đề", "", build_theme_control)
 
         def build_hud_switch(box: tk.Misc) -> ctk.CTkBaseClass:
-            return _SettingsSwitch(
-                box,
-                text="",
-                variable=hud_var,
-                switch_width=42, switch_height=22, corner_radius=9,
-                width=46,
-            )
+            return _SettingsSwitch(box, hud_var)
 
         add_action_card(
             p_app,
@@ -1014,13 +1030,7 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
         )
 
         def build_sound_switch(box: tk.Misc) -> ctk.CTkBaseClass:
-            return _SettingsSwitch(
-                box,
-                text="",
-                variable=sound_var,
-                switch_width=42, switch_height=22, corner_radius=9,
-                width=46,
-            )
+            return _SettingsSwitch(box, sound_var)
 
         add_action_card(
             p_app,
@@ -1217,13 +1227,7 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
         p_int = settings_group(p_int_body, "Kết nối trình duyệt")
 
         def build_bridge_switch(box: tk.Misc) -> ctk.CTkBaseClass:
-            return _SettingsSwitch(
-                box,
-                text="",
-                variable=bridge_enabled_var,
-                switch_width=42, switch_height=22, corner_radius=9,
-                width=46,
-            )
+            return _SettingsSwitch(box, bridge_enabled_var)
 
         add_action_card(
             p_int,
@@ -1303,13 +1307,7 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
         p_int = settings_group(p_int_body, "Nhận diện chữ OCR")
 
         def build_ocr_switch(box: tk.Misc) -> ctk.CTkBaseClass:
-            return _SettingsSwitch(
-                box,
-                text="",
-                variable=ocr_var,
-                switch_width=42, switch_height=22, corner_radius=9,
-                width=46,
-            )
+            return _SettingsSwitch(box, ocr_var)
 
         add_action_card(
             p_int,
