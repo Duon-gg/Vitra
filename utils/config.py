@@ -104,7 +104,7 @@ def _validated(raw: dict[str, Any] | None) -> dict[str, Any]:
         result["compute_type"] = "auto"
     if result.get("device") not in {"cpu", "cuda", "auto"}:
         result["device"] = "cpu"
-    if result.get("theme") not in {"light", "dark"}:
+    if result.get("theme") not in {"light", "dark", "system"}:
         result["theme"] = "light"
 
     result["startup"] = bool(result.get("startup", False))

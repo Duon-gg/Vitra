@@ -6,7 +6,7 @@ After updating Vitra, run the relevant checks, restart the local app from this c
 
 ### Nguồn thiết kế trong dự án
 
-- Cài đặt Windows dùng CustomTkinter. Tái sử dụng `create_page`, `add_action_card`, theme và các control CTk trong `ui/settings.py`. Nút chính dùng #005BD3, hover #004EB8. Card sáng/tối dùng #FFFFFF/#1E293B, bo 10, viền 1. Tiêu đề trang dùng HEADING 36, tiêu đề card HEADING 18, mô tả BODY 12.
+- Sáu trang Cài đặt Windows dùng chung create_page, settings_group, add_action_card và vùng cuộn trong ui/settings.py. Nội dung tối đa 900 px logic, tiêu đề HEADING 24, nhãn BODY 14, mô tả BODY 12. Dùng GENERAL_CARD, GENERAL_LINE và GENERAL_HOVER cho nhóm bo 6 và đường phân cách hàng 1 px. Nút chính dùng #005BD3, hover #004EB8. Thanh cuộn mảnh không mũi tên theo theme. Công tắc sáng dùng núm trắng trên nền #005BD3 khi bật, núm và viền #64748B trên nền hàng khi tắt. Vạch chọn sidebar nằm trong nền mục.
 - Cửa sổ dịch F2 dùng Tkinter và `FloatingHUD.LIGHT_PALETTE`/`DARK_PALETTE`. OCR dùng Tk Canvas, khay hệ thống dùng pystray. Chữ desktop lấy BODY/HEADING từ `ui/typography.py` (Be Vietnam Pro, dự phòng Segoe UI).
 - Popup và trang tùy chọn Vitra Bridge dùng HTML, CSS, JavaScript thuần và system-ui. Tái sử dụng style tại `browser_extension/popup.html` và `options.html`, gồm nút nền #38bdf8 với chữ #07111f. Kiểm tra theo nền tảng thực tế của từng màn.
 - Giữ logo sách xanh, chữ Vitra – Tiếp nét và màu nhận diện đã duyệt. Icon chức năng dùng Lucide/Morphicons qua `ui/fluent_icons.py` trên desktop và `browser_extension/icons/controls.svg` trên web. Tôn trọng theme đã lưu và tùy chọn giảm chuyển động.
@@ -51,6 +51,7 @@ After updating Vitra, run the relevant checks, restart the local app from this c
 ### Đo và báo cáo
 
 - Đo sáu trang Cài đặt ở 820×640 (tối thiểu), 1280×800 và phóng to tối đa trên màn 1920×1080. Ghi kích thước vùng khách thực tế sau phần dành cho thanh tác vụ và khung cửa sổ.
+- Khi sửa giao diện Cài đặt, chạy `python -m scripts.check_settings_paint <thư_mục_ảnh>` trên Windows. Dùng dữ liệu thử cố định, đổi chủ đề bằng control thật, chuyển trang và lặp lại hai kích thước 820×640, 1280×800. Chờ hai khung hình liên tiếp giống nhau sau khi các cửa sổ con đã vẽ xong. So từng pixel với ảnh cùng trạng thái ở lượt trước. Đối chiếu ảnh cả sáu trang ở hai theme, mở PNG ở kích thước gốc để kiểm tra ô F2, công tắc, nhãn mô hình, thanh hạn mức và mép vùng cuộn trước khi gửi duyệt.
 - Kiểm tra Windows scaling 100%, 125%, 150%, ưu tiên chữ bị cắt, nút tràn và icon mờ. Ghi riêng DPI hệ điều hành và hệ số render mô phỏng. Đo A1 ở cả theme sáng và tối.
 - HUD F2 và lớp chọn OCR: đo trên màn 1366×768 và 1920×1080; kiểm tra vị trí gần mép, vùng cần đọc/chọn bị che và thứ tự nổi trên ứng dụng khác. Kiểm tra khay ở kích thước shell thực.
 - Chỉ dùng 1440/1280/1024/768/375 CSS px cho bề mặt Bridge co giãn. Đo popup cố định ở kích thước do trình duyệt cấp. Ghi kết quả thực tế, trường hợp không áp dụng và phần chưa kiểm thử.

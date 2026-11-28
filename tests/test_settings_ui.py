@@ -1,18 +1,28 @@
 from __future__ import annotations
 
+import tkinter as tk
+
 import customtkinter as ctk
+import pytest
 
 from ui import settings
 
 
-def test_settings_window_initialization(monkeypatch):
+@pytest.fixture(scope="module")
+def desktop_root():
+    root = tk.Tk()
+    root.withdraw()
+    yield root
+    root.destroy()
+
+
+def test_settings_window_initialization(monkeypatch, desktop_root):
     import time
 
     monkeypatch.setattr(settings.cloudflare, "daily_neurons", lambda day: 8750)
     account = "a" * 32
     monkeypatch.setattr(settings.cloudflare, "credentials", lambda: (account, "secret-test-token"))
-    root = ctk.CTk()
-    root.withdraw()
+    root = desktop_root
 
     saved = False
 
@@ -36,7 +46,9 @@ def test_settings_window_initialization(monkeypatch):
                 yield from children(child)
 
         items = list(children(win))
-        labels = [w for w in items if isinstance(w, ctk.CTkLabel)]
+        next(w for w in items if isinstance(w, ctk.CTkButton) and w.cget("text") == "Browser & OCR").invoke()
+        items = list(children(win))
+        labels = [w for w in items if isinstance(w, (ctk.CTkLabel, tk.Label))]
         assert any("Đã lưu token" in w.cget("text") for w in labels)
         assert any(w.cget("text") == "SEA-LION v4 27B" for w in labels)
         assert any(w.cget("text") == "Argos" for w in labels)
@@ -55,7 +67,8 @@ def test_settings_window_initialization(monkeypatch):
         # Cleanly destroy
         win.destroy()
     finally:
-        root.destroy()
+        if settings.settings_window is not None:
+            settings.settings_window.destroy()
 
 
 def test_settings_version_matches_project_metadata() -> None:
@@ -80,3 +93,42 @@ def test_warning_strictly_below_twenty_and_once_per_quota_day(monkeypatch):
     monkeypatch.setattr(tray, "_quota_warning_day", today - timedelta(days=1))
     tray.read_daily_usage(today)
     assert notify.call_count == 2
+
+def test_save_preserves_unopened_pages(monkeypatch, desktop_root):
+    from copy import deepcopy
+    from unittest.mock import Mock
+
+    from utils import config
+
+    draft = deepcopy(config.DEFAULT_CONFIG)
+    draft.update(browser_bridge_port=4321, ocr_enabled=False, auto_unload_minutes=17,
+                 glossary={"A=B": "Nội dung = có dấu"}, theme="system")
+    monkeypatch.setattr(config, "config", draft)
+    expected = deepcopy(draft)
+    write = Mock()
+    credentials = Mock()
+    monkeypatch.setattr(config, "save_config", write)
+    monkeypatch.setattr(config, "set_startup", lambda _: True)
+    monkeypatch.setattr(settings.cloudflare, "save_credentials", credentials)
+    monkeypatch.setattr(settings.tray, "read_daily_usage", lambda _: 0)
+    root = desktop_root
+    try:
+        settings.open_settings_window(root, lambda: None)
+        win = settings.settings_window
+        assert win is not None
+        def walk(widget):
+            for child in widget.winfo_children():
+                yield child
+                yield from walk(child)
+        widgets = list(walk(win))
+        entries = [w for w in widgets if isinstance(w, ctk.CTkEntry)]
+        assert len(entries) == 1
+        entries[0].delete(0, "end")
+        entries[0].insert(0, "F8")
+        next(w for w in widgets if isinstance(w, ctk.CTkButton) and w.cget("text") == "Lưu cài đặt").invoke()
+        write.assert_called_once()
+        credentials.assert_not_called()
+        assert draft == dict(expected, hotkey="f8")
+    finally:
+        if settings.settings_window is not None:
+            settings.settings_window.destroy()

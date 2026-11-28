@@ -12,6 +12,7 @@ from concurrent.futures import Future
 from datetime import UTC, datetime
 from typing import Any
 
+import darkdetect
 from PIL import Image, ImageTk
 
 from core import clipboard, cloudflare
@@ -103,6 +104,8 @@ class FloatingHUD:
 
     def _get_palette(self) -> dict[str, str]:
         theme = str(config.config.get("theme", "light")).lower()
+        if theme == "system":
+            theme = (darkdetect.theme() or "light").lower()
         return self.DARK_PALETTE if theme == "dark" else self.LIGHT_PALETTE
 
     def is_visible(self) -> bool:

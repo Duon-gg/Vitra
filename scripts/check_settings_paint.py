@@ -1,0 +1,162 @@
+"""Windows visual regression check. Run with python -m scripts.check_settings_paint OUTPUT_DIR."""
+
+import ctypes
+import os
+
+if __name__ == "__main__":
+    user32 = ctypes.windll.user32
+    user32.CreateDesktopW.restype = ctypes.c_void_p
+    desktop = user32.CreateDesktopW(f"VitraPaint{os.getpid()}", None, None, 0, 0x1FF, None)
+    assert desktop and user32.SetThreadDesktop(ctypes.c_void_p(desktop))
+
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+import win32con
+import win32gui
+import win32ui
+from PIL import Image, ImageChops
+
+
+def capture(hwnd):
+    _, _, width, height = win32gui.GetClientRect(hwnd)
+    handle = win32gui.GetDC(hwnd)
+    source = win32ui.CreateDCFromHandle(handle)
+    target = source.CreateCompatibleDC()
+    bitmap = win32ui.CreateBitmap()
+    bitmap.CreateCompatibleBitmap(source, width, height)
+    old = target.SelectObject(bitmap)
+    try:
+        assert ctypes.windll.user32.PrintWindow(hwnd, target.GetSafeHdc(), 3)
+        return Image.frombytes("RGB", (width, height), bitmap.GetBitmapBits(True), "raw", "BGRX")
+    finally:
+        target.SelectObject(old)
+        target.DeleteDC()
+        del source
+        win32gui.ReleaseDC(hwnd, handle)
+        win32gui.DeleteObject(bitmap.GetHandle())
+
+
+def settled_image(root, hwnd):
+    previous = None
+    for _ in range(20):
+        root.update()
+        ctypes.windll.user32.RedrawWindow(
+            hwnd, None, None, win32con.RDW_INVALIDATE | win32con.RDW_ALLCHILDREN | win32con.RDW_UPDATENOW
+        )
+        ctypes.windll.dwmapi.DwmFlush()
+        root.after(120, root.quit)
+        root.mainloop()
+        image = capture(hwnd)
+        if previous is not None and image.tobytes() == previous.tobytes():
+            return image
+        previous = image
+    raise AssertionError("Window did not settle within 20 captures")
+
+
+def descendants(widget):
+    for child in widget.winfo_children():
+        yield child
+        yield from descendants(child)
+
+
+def painted(widget, colors, option):
+    value = widget._apply_appearance_mode(widget.cget(option))
+    target = tuple(channel // 257 for channel in widget.winfo_rgb(value))
+    return sum(count for count, rgb in colors
+               if max(abs(a - b) for a, b in zip(rgb, target, strict=True)) <= 18) >= 3
+
+
+def main(output):
+    import tkinter as tk
+
+    import customtkinter as ctk
+
+    from ui import settings
+    from utils import config
+
+    root = tk.Tk()
+    root.withdraw()
+    output.mkdir(parents=True, exist_ok=True)
+    with (
+        patch.dict(config.config, dict(config.DEFAULT_CONFIG, theme="light", sound_enabled=False, browser_bridge_token="vitra-demo", glossary={"AI": "Trí tuệ nhân tạo"})),
+        patch.object(settings.cloudflare, "credentials", return_value=None),
+        patch.object(settings.tray, "read_daily_usage", return_value=180),
+    ):
+        settings.open_settings_window(root, lambda: None)
+        win = settings.settings_window
+        root.update()
+        hwnd = win32gui.GetAncestor(win.winfo_id(), win32con.GA_ROOT)
+        widgets = list(descendants(win))
+        buttons = {w.cget("text"): w for w in widgets if isinstance(w, ctk.CTkButton)}
+        buttons["Giao diện"].invoke()
+        widgets = list(descendants(win))
+        segment = next(
+            w
+            for w in widgets
+            if isinstance(w, ctk.CTkSegmentedButton) and "Theo hệ thống" in w.cget("values")
+        )
+        states = [(820, 640, "light"), (1280, 800, "dark"), (820, 640, "dark"), (1280, 800, "light")]
+        pages = {"general": "Cài đặt chung", "performance": "Hiệu năng", "appearance": "Giao diện",
+                 "models": "Mô hình offline", "integrations": "Browser & OCR", "glossary": "Từ điển"}
+        baseline = {}
+        for width, height, theme in states + list(reversed(states)) + states:
+            buttons["Giao diện"].invoke()
+            segment._buttons_dict["Theo hệ thống"].invoke()
+            segment._buttons_dict["Sáng" if theme == "light" else "Tối"].invoke()
+            win.geometry(f"{width}x{height}+40+40")
+            for key, title in pages.items():
+                buttons[title].invoke()
+                root.after(500, root.quit)
+                root.mainloop()
+                shot = settled_image(root, hwnd)
+                assert shot.size == (width, height)
+                if key == "general":
+                    labels = [
+                        w.cget("text") for w in descendants(win) if isinstance(w, (ctk.CTkLabel, tk.Label)) and w.winfo_ismapped() and not isinstance(w.master, ctk.CTkLabel)
+                    ]
+                    for text in ("Mô hình", "Dự phòng", "SEA-LION v4 27B", "Argos"):
+                        assert labels.count(text) == 1, text
+                    assert any("180 / 10.000 Neurons" in text for text in labels)
+                    fields = [
+                        w for w in widgets if isinstance(w, ctk.CTkEntry) and w.get() == "F2" and w.winfo_ismapped()
+                    ]
+                    accent_label = next(
+                        w
+                        for w in widgets
+                        if isinstance(w, tk.Label) and w.cget("text") == "Tự chuẩn hóa tiếng Việt không dấu"
+                    )
+                    toggle = next(
+                        w for w in descendants(accent_label.master) if isinstance(w, ctk.CTkSwitch)
+                    )
+                    assert len(fields) == 1 and toggle.winfo_ismapped()
+                    for widget in (fields[0], toggle):
+                        x = widget.winfo_rootx() - win.winfo_rootx()
+                        y = widget.winfo_rooty() - win.winfo_rooty()
+                        area = shot.crop((x, y, x + widget.winfo_width(), y + widget.winfo_height()))
+                        # A blank background can pass geometry checks even when the control is missing.
+                        parts = (
+                            ("button_color", "progress_color" if toggle.get() else "fg_color")
+                            if widget is toggle else ("text_color", "fg_color")
+                        )
+                        colors = area.convert("RGB").getcolors(area.width * area.height)
+                        if not all(painted(widget, colors, option) for option in parts):
+                            shot.save(output / f"{theme}-{width}-missing-control.png")
+                            raise AssertionError(f"{widget} missing from {(x, y, area.width, area.height)}")
+                name = f"{key}-{theme}-{width}"
+                if name in baseline:
+                    difference = ImageChops.difference(baseline[name], shot)
+                    if difference.getbbox():
+                        difference.save(output / f"{name}-difference.png")
+                        shot.save(output / f"{name}-changed.png")
+                        raise AssertionError(f"{name} changed at {difference.getbbox()}")
+                else:
+                    baseline[name] = shot
+                    shot.save(output / f"{name}.png")
+                print(name, "OK", flush=True)
+        root.destroy()
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))
