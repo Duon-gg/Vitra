@@ -89,6 +89,33 @@ def test_settings_window_initialization(monkeypatch, desktop_root):
 def test_settings_version_matches_project_metadata() -> None:
     assert settings.APP_VERSION == "3.0.0"
 
+
+def test_hover_leaves_dropdown_geometry_stable(monkeypatch, desktop_root):
+    from scripts.check_settings_paint import descendants
+
+    monkeypatch.setattr(settings.tray, "read_daily_usage", lambda _: 0)
+    settings.open_settings_window(desktop_root, lambda: None)
+    win = settings.settings_window
+    try:
+        next(w for w in descendants(win)
+             if isinstance(w, ctk.CTkButton) and w.cget("text") == "Hiệu năng").invoke()
+        desktop_root.update()
+        menu = next(w for w in descendants(win)
+                    if isinstance(w, ctk.CTkOptionMenu) and "float32" in w.cget("values"))
+        row = menu.master
+        sizes = []
+        tk.Misc.bind(menu, "<Configure>", lambda e: sizes.append((e.width, e.height)), add="+")
+        for _ in range(3):
+            row.event_generate("<Enter>", detail="NotifyNonlinear")
+            row.event_generate("<Leave>", detail="NotifyInferior")
+            assert row.colors == settings.GENERAL_HOVER
+            row.event_generate("<Leave>", detail="NotifyNonlinear")
+            desktop_root.update()
+            assert row.colors == settings.GENERAL_CARD
+        assert not sizes
+    finally:
+        win.destroy()
+
 def test_warning_strictly_below_twenty_and_once_per_quota_day(monkeypatch):
     from datetime import UTC, datetime, timedelta
     from unittest.mock import Mock

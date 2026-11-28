@@ -131,9 +131,6 @@ class _ActionCard(tk.Canvas):
         if self.style_copy:
             self.style_copy()
 
-    def set_hover(self, color):
-        self.colors = color
-        self._update_style()
 
 
 class _SettingsSwitch(ctk.CTkSwitch):
@@ -622,8 +619,6 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
         card.pack(fill="x", pady=(separator, 0))
         for row in (0, 1):
             card.grid_rowconfigure(row, weight=1, minsize=round(27 * card._get_widget_scaling()))
-        tk.Misc.bind(card, "<Enter>", lambda _: card.set_hover(GENERAL_HOVER), add="+")
-        tk.Misc.bind(card, "<Leave>", lambda _: card.set_hover(GENERAL_CARD), add="+")
         card.grid_columnconfigure(1, weight=1)
         title_label = tk.Label(card, text=title, anchor="w", justify="left", bd=0, padx=0, pady=0)
         title_label.grid(row=0, column=1, sticky="sew" if description else "ew", rowspan=1 if description else 2)
@@ -634,14 +629,55 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
         control_container = control_builder(card)
         control_container.grid(row=0, column=2, rowspan=2, sticky="e")
 
-        def style_copy() -> None:
-            scale = card._get_widget_scaling()
-            bg = card._apply_appearance_mode(card.colors)
+        # Reconfiguring a Tk Canvas background makes its gridded children resize
+        # twice on Windows. Paint an item behind them to leave the geometry alone.
+        background = card.create_rectangle(0, 0, 1, 1, outline="")
+        surfaces: list[tk.Misc] | None = None
+
+        def paint_row(colors) -> None:
+            nonlocal surfaces
+            if colors == card.colors:
+                return
+            previous = card._apply_appearance_mode(card.colors)
+            if surfaces is None:
+                # Only surfaces that inherited the row color should follow its hover.
+                # Updating their native background avoids CTkOptionMenu's synchronous
+                # redraw of the entire event queue on every configure(bg_color=...).
+                surfaces = []
+                pending = list(card.winfo_children())
+                while pending:
+                    widget = pending.pop()
+                    pending.extend(widget.winfo_children())
+                    if "background" in widget.keys():
+                        native_bg = widget.tk.call(str(widget), "cget", "-background")
+                        if str(native_bg).lower() == previous.lower():
+                            surfaces.append(widget)
+            card.colors = colors
+            bg = card._apply_appearance_mode(colors)
+            card.itemconfigure(background, fill=bg)
+            for surface in surfaces:
+                surface.tk.call(str(surface), "configure", "-background", bg)
+
+        def paint_control(bg: str) -> None:
             if isinstance(control_container, ctk.CTkBaseClass):
                 if control_container.cget("bg_color") != bg:
                     control_container.configure(bg_color=bg)
             else:
                 control_container.configure(bg=bg)
+
+        # Crossing between a row and one of its children is still inside the row.
+        for sequence, colors in (("<Enter>", GENERAL_HOVER), ("<Leave>", GENERAL_CARD)):
+            callback = card.register(partial(paint_row, colors))
+            card.tk.call("bind", str(card), sequence,
+                         f'if {{"%d" ne "NotifyInferior"}} {{{callback}}}')
+
+        def style_copy() -> None:
+            nonlocal surfaces
+            surfaces = None
+            scale = card._get_widget_scaling()
+            bg = card._apply_appearance_mode(card.colors)
+            card.itemconfigure(background, fill=bg)
+            paint_control(bg)
             pad = (round(12 * scale), round(10 * scale))
             vertical = round(8 * scale)
             title_label.configure(bg=bg, fg=card._apply_appearance_mode(("#0F172A", "#F8FAFC")),
@@ -667,6 +703,7 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
 
         def reflow(event: tk.Event) -> None:
             nonlocal layout
+            card.coords(background, 0, 0, event.width, event.height)
             scale = card._get_widget_scaling()
             # Reserve room for the icon, gutters and a readable text column.
             minimum = max(control_container.winfo_reqwidth(), 220 * scale)
