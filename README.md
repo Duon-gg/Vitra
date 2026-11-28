@@ -11,7 +11,13 @@
 
 **English | [Tiếng Việt](README.vi.md)**
 
-An offline-first Vietnamese ↔ English Windows translator. Select text, press a hotkey, and Vitra translates it in place when the target can be edited; otherwise it silently copies the translation to the clipboard.
+A Vietnamese ↔ English Windows translator. Select text, press a hotkey, and Vitra translates it in place when the target can be edited; otherwise it silently copies the translation to the clipboard.
+
+## AI translation with offline fallback
+
+F2 sends the selected text and matching glossary terms to Cloudflare. To enable SEA-LION v4 27B, create a token using the [Cloudflare Workers AI setup guide](https://developers.cloudflare.com/workers-ai/get-started/rest-api/). Enter the account ID and API token under **Cài đặt → Browser & OCR** and save. Vitra stores the credentials in Windows Credential Manager under `Vitra/CloudflareWorkersAI`.
+
+F2 uses SEA-LION by default and falls back to local Argos models on connection failure or timeout. Each new selection tries SEA-LION again. The HUD shows the translation provider and the remaining daily allowance for AI results. The dedicated OCR shortcut remains offline with optional AI retranslation.
 
 ## What's new in 3.0
 

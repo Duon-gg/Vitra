@@ -11,7 +11,7 @@
 
 **[English](README.md) | Tiếng Việt**
 
-Công cụ dịch Việt ↔ Anh cho Windows: bôi đen nội dung, nhấn hotkey và nhận bản dịch ngay trong ứng dụng đang dùng khi ô đích có thể chỉnh sửa; nếu không an toàn để thay trực tiếp, bản dịch được copy âm thầm vào clipboard. Vitra ưu tiên xử lý offline, đồng thời có extension để đọc những website chặn copy/bôi đen và OCR cho ảnh, canvas hoặc PDF scan.
+Công cụ dịch Việt ↔ Anh cho Windows: bôi đen nội dung, nhấn hotkey và nhận bản dịch ngay trong ứng dụng đang dùng khi ô đích có thể chỉnh sửa; nếu không an toàn để thay trực tiếp, bản dịch được copy âm thầm vào clipboard. Vitra ưu tiên SEA-LION cho văn bản được chọn và dùng Argos khi mất kết nối, đồng thời có extension để đọc những website chặn copy/bôi đen và OCR cho ảnh, canvas hoặc PDF scan.
 
 ## Điểm mới trong 3.0
 
@@ -65,6 +65,14 @@ Lần đầu chạy, Settings tự mở nếu thiếu model. Chọn **Tải đ�
 - Tray → **Cài đặt**: cấu hình phím tắt, cửa sổ nổi, âm thanh, hiệu năng, model, browser bridge, OCR và glossary.
 
 Hotkey gốc và hotkey OCR có thể đổi trong Settings. Nếu hotkey chính đã là một tổ hợp, hai hotkey ép chiều sẽ không được đăng ký tự động.
+
+## Dịch bằng SEA-LION
+
+F2 gửi đoạn đang chọn và các thuật ngữ khớp tới Cloudflare để dịch. Để dùng SEA-LION v4 27B, tạo API token theo [hướng dẫn Workers AI của Cloudflare](https://developers.cloudflare.com/workers-ai/get-started/rest-api/). Trong **Cài đặt → Browser & OCR**, nhập **Cloudflare Account ID** và **Workers AI API Token**, rồi bấm lưu. Vitra lưu thông tin kết nối trong Windows Credential Manager, dưới tên `Vitra/CloudflareWorkersAI`.
+
+Bật cửa sổ nổi ở **Giao diện & HUD** để xem tên bộ dịch và hạn mức AI còn lại. Khi kết nối Cloudflare bị ngắt hoặc hết thời gian chờ, Vitra dịch lại đoạn đang chọn bằng Argos trên máy. Lượt F2 tiếp theo tự thử SEA-LION. Phím OCR riêng vẫn xử lý cục bộ và có nút **Dịch lại bằng AI**.
+
+Thanh bên của Cài đặt luôn hiện phần trăm hạn mức AI còn lại. Khi kiểm tra thống kê và thấy còn dưới 20%, Vitra cảnh báo qua khay hệ thống kể cả khi đã ẩn cửa sổ dịch. Trong **Cài đặt chung → Hạn mức Workers AI còn lại**, Vitra hiển thị số Neurons toàn tài khoản đã dùng trong ngày UTC, phần trăm còn lại và giờ đặt lại theo máy. Để đọc thống kê, token cần thêm quyền **Account → Account Analytics → Read**.
 
 ## Cài extension chống anti-copy
 
