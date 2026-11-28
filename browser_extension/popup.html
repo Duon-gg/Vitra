@@ -6,13 +6,15 @@
     body { width: 290px; margin: 0; padding: 18px; font: 14px/1.45 system-ui; color: #e2e8f0; background: #0f1d30; }
     h1 { margin: 0 0 8px; font-size: 18px; }
     p { color: #a8b7cc; }
-    button { padding: 8px 12px; border: 0; border-radius: 8px; background: #38bdf8; font-weight: 700; cursor: pointer; }
+    button { padding: 8px 12px; border: 0; border-radius: 8px; color: #07111f; background: #38bdf8; font-weight: 700; cursor: pointer; }
+    h1, button { display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; }
+    label svg { vertical-align: middle; margin-right: 5px; }
   </style>
 </head>
 <body>
-  <h1>Vitra Bridge</h1>
+  <h1><img width="28" height="28" src="icons/icon48.png" alt=""> Vitra Bridge</h1>
   <p>Content script tự hoạt động trong popup và iframe; không cần giữ cửa sổ này mở.</p>
-  <button id="options" type="button">Mở cài đặt</button>
+  <button id="options" type="button"><svg aria-hidden="true" width="18" height="18"><use href="icons/controls.svg#settings"/></svg>Mở cài đặt</button>
   <script src="popup.js"></script>
 </body>
 </html>
