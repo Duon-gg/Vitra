@@ -43,3 +43,11 @@ MD request/
 
 # Design-time motion tooling
 scripts/motion/node_modules/
+
+# Archived logo explorations; keep the two approved source files.
+/designs/vitra-logo/
+/designs/vitra-identity/*
+!/designs/vitra-identity/book/
+/designs/vitra-identity/book/*
+!/designs/vitra-identity/book/vitra.svg
+!/designs/vitra-identity/book/vitra.png
