@@ -83,18 +83,13 @@ class _FlatFrame(ctk.CTkBaseClass):
             tk.Frame.configure(self, bg=self._apply_appearance_mode(self._bg_color))
 
 
-class _ActionCard(tk.Canvas):
-    """Draw just the card border in the same native window that contains its controls."""
+class _ActionCard(tk.Frame):
+    """Native container for the labels and controls of one settings row."""
     style_copy: Callable[[], None] | None = None
 
-    def __init__(self, parent, fg_color, corner_radius, border_width=0, border_color=GENERAL_LINE):
+    def __init__(self, parent, fg_color):
         super().__init__(parent, width=1, height=1, highlightthickness=0, bd=0)
         self.colors = fg_color
-        self.border = border_color
-        self.radius = corner_radius
-        self.stroke = border_width
-        self.shape = self.create_polygon(0, 0, 0, 0, smooth=True, splinesteps=8) if corner_radius else None
-        self.bind("<Configure>", self._outline)
         ctk.AppearanceModeTracker.add(self._update_style, self)
         ctk.ScalingTracker.add_widget(self._update_style, self)
         self._update_style()
@@ -113,21 +108,8 @@ class _ActionCard(tk.Canvas):
     def _apply_appearance_mode(self, colors):
         return colors[int(self._get_appearance_mode() == "dark")]
 
-    def _outline(self, event=None):
-        if self.shape is None:
-            return
-        w, h = self.winfo_width() - 1, self.winfo_height() - 1
-        r = min(round(self.radius * self._get_widget_scaling()), w // 2, h // 2)
-        self.coords(self.shape, r, 1, w-r, 1, w, 1, w, r, w, h-r, w, h, w-r, h,
-                    r, h, 1, h, 1, h-r, 1, r, 1, 1)
-
     def _update_style(self, *_):
-        fill = self._apply_appearance_mode(self.colors)
-        self.configure(bg=self._apply_appearance_mode(GENERAL_PAGE) if self.shape else fill)
-        if self.shape:
-            self.itemconfigure(self.shape, fill=fill, outline=self._apply_appearance_mode(self.border),
-                               width=self.stroke * self._get_widget_scaling())
-            self._outline()
+        self.configure(bg=self._apply_appearance_mode(GENERAL_CARD))
         if self.style_copy:
             self.style_copy()
 
@@ -160,7 +142,8 @@ class _SettingsSwitch(ctk.CTkSwitch):
 
     def _draw(self, no_color_updates=False):
         on = self._check_state
-        bg = self._apply_appearance_mode(self._bg_color)
+        colors = self.master.colors if isinstance(self.master, _ActionCard) else self._bg_color
+        bg = self._apply_appearance_mode(colors)
         accent = self._apply_appearance_mode(self._progress_color)
         outline = self._apply_appearance_mode(self._fg_color)
         self._button_color = ("#FFFFFF", "#14232B") if on else ("#64748B", "#CCCCCC")
@@ -615,8 +598,13 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
     ) -> _ActionCard:
         """Create a setting card with strict 2-column grid alignment."""
         separator = int(bool(parent.pack_slaves()))
-        card = _ActionCard(parent, corner_radius=0, fg_color=GENERAL_CARD)
+        card = _ActionCard(parent, fg_color=GENERAL_CARD)
         card.pack(fill="x", pady=(separator, 0))
+        # A separate native window stays below the controls. Painting the row
+        # itself on Windows can invalidate child geometry during pointer crossings.
+        highlight = tk.Frame(card, bd=0, highlightthickness=0,
+                             bg=card._apply_appearance_mode(GENERAL_HOVER))
+        highlight.lower()
         for row in (0, 1):
             card.grid_rowconfigure(row, weight=1, minsize=round(27 * card._get_widget_scaling()))
         card.grid_columnconfigure(1, weight=1)
@@ -629,9 +617,6 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
         control_container = control_builder(card)
         control_container.grid(row=0, column=2, rowspan=2, sticky="e")
 
-        # Reconfiguring a Tk Canvas background makes its gridded children resize
-        # twice on Windows. Paint an item behind them to leave the geometry alone.
-        background = card.create_rectangle(0, 0, 1, 1, outline="")
         surfaces: list[tk.Misc] | None = None
 
         def paint_row(colors) -> None:
@@ -644,7 +629,7 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
                 # Updating their native background avoids CTkOptionMenu's synchronous
                 # redraw of the entire event queue on every configure(bg_color=...).
                 surfaces = []
-                pending = list(card.winfo_children())
+                pending = [child for child in card.winfo_children() if child is not highlight]
                 while pending:
                     widget = pending.pop()
                     pending.extend(widget.winfo_children())
@@ -654,7 +639,10 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
                             surfaces.append(widget)
             card.colors = colors
             bg = card._apply_appearance_mode(colors)
-            card.itemconfigure(background, fill=bg)
+            if colors == GENERAL_HOVER:
+                highlight.place(x=0, y=0, relwidth=1, relheight=1)
+            else:
+                highlight.place_forget()
             for surface in surfaces:
                 surface.tk.call(str(surface), "configure", "-background", bg)
 
@@ -674,9 +662,9 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
         def style_copy() -> None:
             nonlocal surfaces
             surfaces = None
+            highlight.configure(bg=card._apply_appearance_mode(GENERAL_HOVER))
             scale = card._get_widget_scaling()
             bg = card._apply_appearance_mode(card.colors)
-            card.itemconfigure(background, fill=bg)
             paint_control(bg)
             pad = (round(12 * scale), round(10 * scale))
             vertical = round(8 * scale)
@@ -703,7 +691,6 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
 
         def reflow(event: tk.Event) -> None:
             nonlocal layout
-            card.coords(background, 0, 0, event.width, event.height)
             scale = card._get_widget_scaling()
             # Reserve room for the icon, gutters and a readable text column.
             minimum = max(control_container.winfo_reqwidth(), 220 * scale)
@@ -1443,7 +1430,7 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
             pady=10,
         ).pack(fill="x")
 
-        editor_frame = _ActionCard(tip_card, fg_color=GENERAL_CARD, corner_radius=0)
+        editor_frame = _ActionCard(tip_card, fg_color=GENERAL_CARD)
         editor_frame.pack(fill="both", expand=True, pady=(1, 0))
         editor = tk.Text(editor_frame, font=("Consolas", -round(12 * editor_frame._get_widget_scaling())),
                          height=18, borderwidth=0, wrap="word", undo=True, padx=8, pady=6)

@@ -90,6 +90,20 @@ def test_settings_version_matches_project_metadata() -> None:
     assert settings.APP_VERSION == "3.0.0"
 
 
+def test_switch_hover_preserves_row_background(desktop_root):
+    row = settings._ActionCard(desktop_root, settings.GENERAL_CARD)
+    try:
+        switch = settings._SettingsSwitch(row, tk.BooleanVar(master=row))
+        row.colors = settings.GENERAL_HOVER
+        for crossing in (switch._on_enter, switch._on_leave):
+            crossing()
+            expected = row._apply_appearance_mode(row.colors)
+            assert switch._text_label.cget("background") == expected
+            assert switch._canvas.cget("background") == expected
+    finally:
+        row.destroy()
+
+
 def test_hover_leaves_dropdown_geometry_stable(monkeypatch, desktop_root):
     from scripts.check_settings_paint import descendants
 

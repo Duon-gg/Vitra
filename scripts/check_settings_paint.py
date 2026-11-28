@@ -19,7 +19,7 @@ import win32ui
 from PIL import Image, ImageChops
 
 
-def capture(hwnd):
+def capture(hwnd, *, live=False):
     _, _, width, height = win32gui.GetClientRect(hwnd)
     handle = win32gui.GetDC(hwnd)
     source = win32ui.CreateDCFromHandle(handle)
@@ -28,7 +28,10 @@ def capture(hwnd):
     bitmap.CreateCompatibleBitmap(source, width, height)
     old = target.SelectObject(bitmap)
     try:
-        assert ctypes.windll.user32.PrintWindow(hwnd, target.GetSafeHdc(), 3)
+        if live:
+            target.BitBlt((0, 0), (width, height), source, (0, 0), win32con.SRCCOPY)
+        else:
+            assert ctypes.windll.user32.PrintWindow(hwnd, target.GetSafeHdc(), 3)
         return Image.frombytes("RGB", (width, height), bitmap.GetBitmapBits(True), "raw", "BGRX")
     finally:
         target.SelectObject(old)
@@ -59,6 +62,32 @@ def descendants(widget):
     for child in widget.winfo_children():
         yield child
         yield from descendants(child)
+
+
+def check_hover(root, hwnd, rows, output, name):
+    # Read the actual client pixels before asking Windows to repaint. PrintWindow
+    # alone could conceal stale pixels left by an earlier hover.
+    previous = None
+    for index in (*range(len(rows)), *reversed(range(len(rows)))):
+        if previous is not None:
+            previous.event_generate("<Leave>", detail="NotifyNonlinear")
+        row = rows[index]
+        row.event_generate("<Enter>", detail="NotifyNonlinear")
+        root.update()
+        ctypes.windll.dwmapi.DwmFlush()
+        actual = capture(hwnd, live=True)
+        ctypes.windll.user32.RedrawWindow(
+            hwnd, None, None, win32con.RDW_INVALIDATE | win32con.RDW_ALLCHILDREN | win32con.RDW_UPDATENOW
+        )
+        ctypes.windll.dwmapi.DwmFlush()
+        difference = ImageChops.difference(actual, capture(hwnd, live=True)).getbbox()
+        if difference:
+            actual.save(output / f"{name}-stale-{index}.png")
+            raise AssertionError(f"Stale hover pixels at {difference}")
+        if index == 0:
+            actual.save(output / f"{name}-hover.png")
+        previous = row
+    previous.event_generate("<Leave>", detail="NotifyNonlinear")
 
 
 def painted(widget, colors, option):
@@ -145,6 +174,10 @@ def main(output):
                             shot.save(output / f"{theme}-{width}-missing-control.png")
                             raise AssertionError(f"{widget} missing from {(x, y, area.width, area.height)}")
                 name = f"{key}-{theme}-{width}"
+                if key == "performance":
+                    rows = [w for w in descendants(win) if isinstance(w, settings._ActionCard) and w.winfo_ismapped()]
+                    assert len(rows) == 4
+                    check_hover(root, hwnd, rows, output, name)
                 if name in baseline:
                     difference = ImageChops.difference(baseline[name], shot)
                     if difference.getbbox():
