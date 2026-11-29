@@ -117,14 +117,18 @@ def test_hover_leaves_dropdown_geometry_stable(monkeypatch, desktop_root):
         menu = next(w for w in descendants(win)
                     if isinstance(w, ctk.CTkOptionMenu) and "float32" in w.cget("values"))
         row = menu.master
+        marker = row.children["hover_marker"]
         sizes = []
         tk.Misc.bind(menu, "<Configure>", lambda e: sizes.append((e.width, e.height)), add="+")
         for _ in range(3):
             row.event_generate("<Enter>", detail="NotifyNonlinear")
             row.event_generate("<Leave>", detail="NotifyInferior")
-            assert row.colors == settings.GENERAL_HOVER
+            assert marker.cget("bg") == row._apply_appearance_mode(settings.GENERAL_LINE)
+            assert row.colors == settings.GENERAL_CARD
+            assert marker.winfo_width() < 8
             row.event_generate("<Leave>", detail="NotifyNonlinear")
             desktop_root.update()
+            assert marker.cget("bg") == row._apply_appearance_mode(settings.GENERAL_CARD)
             assert row.colors == settings.GENERAL_CARD
         assert not sizes
     finally:

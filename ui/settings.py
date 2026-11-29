@@ -600,11 +600,10 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
         separator = int(bool(parent.pack_slaves()))
         card = _ActionCard(parent, fg_color=GENERAL_CARD)
         card.pack(fill="x", pady=(separator, 0))
-        # A separate native window stays below the controls. Painting the row
-        # itself on Windows can invalidate child geometry during pointer crossings.
-        highlight = tk.Frame(card, bd=0, highlightthickness=0,
-                             bg=card._apply_appearance_mode(GENERAL_HOVER))
-        highlight.lower()
+        # Keep hover paint in the empty left gutter. Mapping a full-width sibling
+        # behind native child windows left stale controls during rapid crossings.
+        marker = tk.Frame(card, name="hover_marker", bd=0, highlightthickness=0)
+        hovered = False
         for row in (0, 1):
             card.grid_rowconfigure(row, weight=1, minsize=round(27 * card._get_widget_scaling()))
         card.grid_columnconfigure(1, weight=1)
@@ -615,36 +614,12 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
             desc_label = tk.Label(card, text=description, anchor="w", justify="left", bd=0, padx=0, pady=0)
             desc_label.grid(row=1, column=1, sticky="new")
         control_container = control_builder(card)
-        control_container.grid(row=0, column=2, rowspan=2, sticky="e")
 
-        surfaces: list[tk.Misc] | None = None
-
-        def paint_row(colors) -> None:
-            nonlocal surfaces
-            if colors == card.colors:
-                return
-            previous = card._apply_appearance_mode(card.colors)
-            if surfaces is None:
-                # Only surfaces that inherited the row color should follow its hover.
-                # Updating their native background avoids CTkOptionMenu's synchronous
-                # redraw of the entire event queue on every configure(bg_color=...).
-                surfaces = []
-                pending = [child for child in card.winfo_children() if child is not highlight]
-                while pending:
-                    widget = pending.pop()
-                    pending.extend(widget.winfo_children())
-                    if "background" in widget.keys():
-                        native_bg = widget.tk.call(str(widget), "cget", "-background")
-                        if str(native_bg).lower() == previous.lower():
-                            surfaces.append(widget)
-            card.colors = colors
-            bg = card._apply_appearance_mode(colors)
-            if colors == GENERAL_HOVER:
-                highlight.place(x=0, y=0, relwidth=1, relheight=1)
-            else:
-                highlight.place_forget()
-            for surface in surfaces:
-                surface.tk.call(str(surface), "configure", "-background", bg)
+        def paint_hover(inside: bool) -> None:
+            nonlocal hovered
+            if hovered != inside:
+                hovered = inside
+                marker.configure(bg=card._apply_appearance_mode(GENERAL_LINE if inside else GENERAL_CARD))
 
         def paint_control(bg: str) -> None:
             if isinstance(control_container, ctk.CTkBaseClass):
@@ -654,17 +629,16 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
                 control_container.configure(bg=bg)
 
         # Crossing between a row and one of its children is still inside the row.
-        for sequence, colors in (("<Enter>", GENERAL_HOVER), ("<Leave>", GENERAL_CARD)):
-            callback = card.register(partial(paint_row, colors))
+        for sequence, inside in (("<Enter>", True), ("<Leave>", False)):
+            callback = card.register(partial(paint_hover, inside))
             card.tk.call("bind", str(card), sequence,
                          f'if {{"%d" ne "NotifyInferior"}} {{{callback}}}')
 
         def style_copy() -> None:
-            nonlocal surfaces
-            surfaces = None
-            highlight.configure(bg=card._apply_appearance_mode(GENERAL_HOVER))
             scale = card._get_widget_scaling()
             bg = card._apply_appearance_mode(card.colors)
+            marker.configure(bg=card._apply_appearance_mode(GENERAL_LINE) if hovered else bg)
+            marker.place(x=0, rely=0.15, width=max(2, round(3 * scale)), relheight=0.7)
             paint_control(bg)
             pad = (round(12 * scale), round(10 * scale))
             vertical = round(8 * scale)

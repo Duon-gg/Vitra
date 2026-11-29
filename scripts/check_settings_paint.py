@@ -65,6 +65,19 @@ def descendants(widget):
 
 
 def check_hover(root, hwnd, rows, output, name):
+    root.update()
+    idle = capture(hwnd, live=True)
+    # Cross multiple rows before Tk has a chance to paint the previous one.
+    for _ in range(8):
+        for row in (*rows, *reversed(rows)):
+            row.event_generate("<Enter>", detail="NotifyNonlinear")
+            row.event_generate("<Leave>", detail="NotifyNonlinear")
+    root.update()
+    ctypes.windll.dwmapi.DwmFlush()
+    actual = capture(hwnd, live=True)
+    if ImageChops.difference(idle, actual).getbbox():
+        actual.save(output / f"{name}-rapid-hover.png")
+        raise AssertionError("Rapid pointer crossings changed the idle frame")
     # Read the actual client pixels before asking Windows to repaint. PrintWindow
     # alone could conceal stale pixels left by an earlier hover.
     previous = None
@@ -76,13 +89,24 @@ def check_hover(root, hwnd, rows, output, name):
         root.update()
         ctypes.windll.dwmapi.DwmFlush()
         actual = capture(hwnd, live=True)
+        changed = ImageChops.difference(idle, actual).getbbox()
+        marker = row.children["hover_marker"]
+        left, top = win32gui.ScreenToClient(hwnd, (marker.winfo_rootx(), marker.winfo_rooty()))
+        expected = (left, top, left + marker.winfo_width(), top + marker.winfo_height())
+        if changed != expected:
+            raise AssertionError(f"Hover changed {changed}, expected only the gutter {expected}")
         ctypes.windll.user32.RedrawWindow(
             hwnd, None, None, win32con.RDW_INVALIDATE | win32con.RDW_ALLCHILDREN | win32con.RDW_UPDATENOW
         )
+        # Tk labels can queue their text paint after Windows erases the background.
+        # Compare the live hover frame against a completed reference repaint.
+        root.update()
         ctypes.windll.dwmapi.DwmFlush()
-        difference = ImageChops.difference(actual, capture(hwnd, live=True)).getbbox()
+        repainted = capture(hwnd, live=True)
+        difference = ImageChops.difference(actual, repainted).getbbox()
         if difference:
             actual.save(output / f"{name}-stale-{index}.png")
+            repainted.save(output / f"{name}-repainted-{index}.png")
             raise AssertionError(f"Stale hover pixels at {difference}")
         if index == 0:
             actual.save(output / f"{name}-hover.png")
@@ -95,6 +119,51 @@ def painted(widget, colors, option):
     target = tuple(channel // 257 for channel in widget.winfo_rgb(value))
     return sum(count for count, rgb in colors
                if max(abs(a - b) for a, b in zip(rgb, target, strict=True)) <= 18) >= 3
+
+
+def check_page_crossings(root, hwnd, pane, output, name):
+    """Sweep visible native controls and labels, including those below the fold."""
+    canvas = pane.canvas
+    original, end = canvas.yview()
+    visible_fraction = end - original
+    seen = set()
+    position = 0.0
+    while True:
+        canvas.yview_moveto(position)
+        root.update()
+        first, last = canvas.yview()
+        top = canvas.winfo_rooty()
+        bottom = top + canvas.winfo_height()
+        targets = [w for w in descendants(pane.active)
+                   if not w.winfo_children() and w.winfo_ismapped()
+                   and top <= w.winfo_rooty() + w.winfo_height() // 2 < bottom]
+        assert targets, name
+        idle = capture(hwnd, live=True)
+        for widget in (*targets, *reversed(targets)):
+            widget.event_generate("<Enter>", detail="NotifyNonlinear")
+            root.update_idletasks()
+            widget.event_generate("<Leave>", detail="NotifyNonlinear")
+            seen.add(str(widget))
+        root.update()
+        ctypes.windll.dwmapi.DwmFlush()
+        actual = capture(hwnd, live=True)
+        difference = ImageChops.difference(idle, actual).getbbox()
+        if difference:
+            idle.save(output / f"{name}-controls-before.png")
+            actual.save(output / f"{name}-controls-after.png")
+            raise AssertionError(f"{name} controls failed to restore at {difference}, scroll {first}")
+        rows = [w for w in descendants(pane.active) if "hover_marker" in w.children
+                and w.winfo_ismapped() and top <= w.winfo_rooty()
+                and w.winfo_rooty() + w.winfo_height() <= bottom]
+        if rows:
+            check_hover(root, hwnd, rows, output, f"{name}-{first:.3f}")
+            root.update()
+        if last >= 1:
+            break
+        position = min(1, first + visible_fraction * .75)
+    canvas.yview_moveto(original)
+    root.update()
+    print(name, len(seen), "hover targets", flush=True)
 
 
 def main(output):
@@ -120,6 +189,7 @@ def main(output):
         widgets = list(descendants(win))
         buttons = {w.cget("text"): w for w in widgets if isinstance(w, ctk.CTkButton)}
         buttons["Giao diện"].invoke()
+        root.update()
         widgets = list(descendants(win))
         segment = next(
             w
@@ -130,8 +200,10 @@ def main(output):
         pages = {"general": "Cài đặt chung", "performance": "Hiệu năng", "appearance": "Giao diện",
                  "models": "Mô hình offline", "integrations": "Browser & OCR", "glossary": "Từ điển"}
         baseline = {}
+        pane = next(w for w in widgets if isinstance(w, settings._ScrollPane) and not w.autohide)
         for width, height, theme in states + list(reversed(states)) + states:
             buttons["Giao diện"].invoke()
+            root.update()
             segment._buttons_dict["Theo hệ thống"].invoke()
             segment._buttons_dict["Sáng" if theme == "light" else "Tối"].invoke()
             win.geometry(f"{width}x{height}+40+40")
@@ -174,10 +246,7 @@ def main(output):
                             shot.save(output / f"{theme}-{width}-missing-control.png")
                             raise AssertionError(f"{widget} missing from {(x, y, area.width, area.height)}")
                 name = f"{key}-{theme}-{width}"
-                if key == "performance":
-                    rows = [w for w in descendants(win) if isinstance(w, settings._ActionCard) and w.winfo_ismapped()]
-                    assert len(rows) == 4
-                    check_hover(root, hwnd, rows, output, name)
+                check_page_crossings(root, hwnd, pane, output, name)
                 if name in baseline:
                     difference = ImageChops.difference(baseline[name], shot)
                     if difference.getbbox():
