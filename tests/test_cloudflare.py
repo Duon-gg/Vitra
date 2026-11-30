@@ -104,3 +104,117 @@ def test_token_error_is_reported_without_offline_retry(monkeypatch):
     with pytest.raises(RuntimeError, match="token"):
         cloudflare.translate_selection("original", Direction.EN_VI)
     local.assert_not_called()
+
+
+def test_two_bad_results_raise_without_returning_partial_translation(monkeypatch):
+    monkeypatch.setattr(cloudflare, "credentials", lambda: ("a" * 32, "test"))
+    ask = Mock(return_value="Send it before 5:30.")
+    monkeypatch.setattr(cloudflare, "_request_translation", ask)
+    with pytest.raises(RuntimeError, match="nội dung gốc"):
+        cloudflare.translate("Gửi trước 17:30.", Direction.VI_EN)
+    assert ask.call_count == 2
+
+
+@pytest.mark.parametrize(("source", "answer", "valid"), [
+    ("Gửi trước 17:30.", "Send before 5:30 PM.", True),
+    ("Meet at 17:30.", "Hẹn lúc 5 giờ 30 chiều.", True),
+    ("Meet at 17:30.", "Hẹn lúc 5 giờ 30.", False),
+    ("Gửi trước 12:30 chiều.", "Send before 12:30 AM.", False),
+    ("12:30 AM", "00:30", True),
+    ("Meet at midnight.", "Hẹn lúc 12 giờ trưa.", False),
+    ("Meet at noon.", "Hẹn lúc 12 giờ trưa.", True),
+    ("From 08:30 to 17:30.", "Từ 8:30 sáng đến 5:30 chiều.", True),
+    ("From 08:30 to 17:30.", "Từ 17:30 đến 08:30.", False),
+    ("Wait 2 hours.", "Đợi 2 giờ.", True),
+    ("Gặp lúc 2 giờ sáng.", "Meet at 2am.", True),
+    ("Gặp lúc 2 giờ sáng.", "Meet at 2pm.", False),
+    ("Đừng gửi {name}.", "Send {name}.", False),
+    ("Đừng gửi.", "Keep it to yourself.", True),
+    ("Đừng gửi mã.", "Never send the code.", True),
+    ("Don't send the code.", "Hãy gửi mã.", False),
+    ("Please keep the file.", "Vui lòng giữ lại tệp.", True),
+    ("Đừng quên mang ví.", "Remember to bring your wallet.", True),
+    ("Đừng quên mang ví.", "Forget your wallet.", False),
+    ("Don't open the file.", "Mở tệp.", False),
+    ("Gửi tệp.", "Don't send the file.", False),
+    ("Tôi không đồng ý.", "I agree.", False),
+    ("Tôi không đồng ý.", "I disagree.", True),
+    ("I disagree.", "Tôi đồng ý.", False),
+    ("Tôi chưa nhận được mã.", "I've received the code.", False),
+    ("I haven't received it yet.", "Tôi vẫn chưa nhận được.", True),
+    ("Đừng gửi mã.", "Send nothing.", True),
+    ("Đừng gửi mã.", "Please don't send it.", True),
+])
+def test_clock_and_negation(source, answer, valid):
+    assert (not cloudflare._translation_issue(source, answer)) == valid
+
+
+@pytest.mark.parametrize(("source", "answer", "valid"), [
+    ("I can wait until noon.", "Tôi đợi được đến trưa.", True),
+    ("17:30", "5 giờ rưỡi chiều", True),
+    ("17:30", "5:30 in the afternoon", True),
+    ("07:15", "7:15 p.m.", False),
+    ("12 giờ đêm", "12:00 noon", False),
+    ("23:00", "11 at night", True),
+    ("Keep it to yourself.", "Chia sẻ.", False),
+    ("Đừng chia sẻ.", "Keep this to yourself.", True),
+])
+def test_more_equivalent_or_reversed_readings(source, answer, valid):
+    assert (not cloudflare._translation_issue(source, answer)) == valid
+
+
+@pytest.mark.parametrize(("source", "answer", "valid"), [
+    ("Đừng gửi mã.", "You must send the code.", False),
+    ("Đừng gửi bản cũ, gửi bản mới.", "Send the new version, not the old one.", True),
+    ("Don't press the red button.", "Hãy nhấn nút đỏ.", False),
+    ("The train leaves at 17:30.", "Tàu khởi hành lúc năm giờ rưỡi chiều.", True),
+    ("We meet at 7:00 in the morning.", "Gặp nhau lúc 07:00.", True),
+    ("Gửi lúc 00:15.", "Send it at 12:15 PM.", False),
+    ("Chờ 2 giờ 30 phút.", "Wait two and a half hours.", True),
+    ("Hẹn lúc 17:30.", "Let's meet at half past five in the afternoon.", True),
+    ("Đừng gửi bản nháp, hãy đợi tôi duyệt.", "Send the draft, then wait for my approval.", False),
+])
+def test_commands_and_spoken_time(source, answer, valid):
+    assert (not cloudflare._translation_issue(source, answer)) == valid
+
+
+@pytest.mark.parametrize(("source", "answer", "valid"), [
+    ("Tôi không đồng ý với đề xuất này.", "This proposal has my full support.", False),
+    ("Mình phản đối kế hoạch đó.", "I'm fully behind that plan.", False),
+    ("Tớ không tán thành ý tưởng này.", "I'm all for this idea.", False),
+    ("Đề xuất này được tôi ủng hộ.", "I oppose this proposal.", False),
+    ("I don't back this plan.", "Tôi hoàn toàn ủng hộ kế hoạch này.", False),
+    ("This proposal has my support.", "Tôi không tán thành đề xuất này.", False),
+    ("Tôi không đồng ý với đề xuất này.", "I can't support this proposal.", True),
+    ("Tôi phản đối kế hoạch đó.", "I'm against that plan.", True),
+    ("Tôi tán thành ý tưởng này.", "I'm in favor of this idea.", True),
+    ("Tôi không phản đối kế hoạch này.", "I don't oppose this plan.", True),
+    ("Tôi chưa quyết định có ủng hộ hay không.", "I haven't decided whether to support it.", True),
+    ("Tôi không đồng ý, nhưng vẫn ủng hộ bạn.", "I disagree, but you still have my support.", True),
+    ("Dù ủng hộ bạn, tôi không đồng ý với kế hoạch.", "I disagree with the plan, but I support you.", True),
+    ("Tôi không đồng ý rằng chúng ta nên phản đối đề xuất.", "I disagree that we should oppose the proposal.", True),
+    ("Tôi không đồng ý với việc bác bỏ kế hoạch này.", "I support this plan.", True),
+    ("Bạn ủng hộ đề xuất này à?", "Do you support this proposal?", True),
+    ("Cô ấy nói rằng tôi phản đối.", "She said I was against it.", True),
+    ("I agree.", "Tôi không đồng ý.", False),
+    ("Tôi phản đối ý tưởng đó.", "That idea gets a thumbs-up from me.", False),
+    ("Tôi phản đối kế hoạch đó.", "That plan gets my vote.", False),
+    ("I stand behind the idea.", "Tớ không tán thành ý tưởng đó.", False),
+    ("Mình không đồng ý với kế hoạch.", "That plan has my full backing.", False),
+    ("Tôi phản đối kế hoạch đó, nhưng tôi ủng hộ ý tưởng này.",
+     "I support this idea, but I oppose that plan.", True),
+    ("Tôi ủng hộ bạn nếu bạn sửa kế hoạch.", "I'll support you if you change the plan.", True),
+    ("Tôi không đồng ý với lời cô ấy nói.", "I disagree with what she said.", True),
+    ("I am in favour of the proposal.", "Mình phản đối đề xuất đó.", False),
+])
+def test_agreement_and_support(source, answer, valid):
+    assert (not cloudflare._translation_issue(source, answer)) == valid
+
+
+def test_retry_corrects_reversed_stance_from_original(monkeypatch):
+    monkeypatch.setattr(cloudflare, "credentials", lambda: ("a" * 32, "test"))
+    request = Mock(side_effect=["This proposal has my full support.", "I disagree with this proposal."])
+    monkeypatch.setattr(cloudflare, "_request_translation", request)
+    source = "Tôi không đồng ý với đề xuất này."
+    assert cloudflare.translate(source, Direction.VI_EN) == "I disagree with this proposal."
+    assert [call.args[-1] for call in request.call_args_list] == [source, source]

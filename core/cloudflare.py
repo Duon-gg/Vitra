@@ -14,6 +14,7 @@ import win32cred
 
 from core import engine
 from core.engine import Direction
+from core.translation_fidelity import clock_mismatch, reversed_polarity
 from utils import config
 
 MODEL = "@cf/aisingapore/gemma-sea-lion-v4-27b-it"
@@ -134,7 +135,32 @@ def translate(source: str, direction: Direction) -> str:
              if re.search(rf"(?<!\w){re.escape(k)}(?!\w)", source, re.IGNORECASE)}
     if terms:
         instruction += " Apply these source-to-target terminology mappings: " + json.dumps(terms, ensure_ascii=False)
-    messages = [{"role": "system", "content": instruction}, {"role": "user", "content": source}]
+    for attempt in range(2):
+        answer = _request_translation(account, token, instruction, source)
+        original = [line for line in source.splitlines() if line.strip()]
+        translated = [line for line in answer.splitlines() if line.strip()]
+        pairs = zip(original, translated, strict=True) if len(original) == len(translated) else [(source, answer)]
+        for left, right in pairs:
+            issue = _translation_issue(left.strip(), right.strip())
+            if issue:
+                break
+        else:
+            return answer
+        if attempt == 0:
+            instruction += " Check the translation before returning it. " + issue
+    raise RuntimeError("Bản dịch AI chưa giữ đúng nội dung gốc sau hai lượt thử.")
+
+
+def _translation_issue(source: str, answer: str) -> str:
+    if clock_mismatch(source, answer):
+        return "Preserve each clock time and its time of day in the same order."
+    if reversed_polarity(source, answer):
+        return "Preserve whether the speaker affirms, denies or forbids the action."
+    return ""
+
+
+def _request_translation(account: str, token: str, instruction: str, content: str) -> str:
+    messages = [{"role": "system", "content": instruction}, {"role": "user", "content": content}]
     request = Request(
         f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{MODEL}",
         data=json.dumps({"messages": messages, "temperature": 0.1, "max_tokens": 4096}).encode(),
