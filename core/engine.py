@@ -59,6 +59,7 @@ _VI_DIACRITICS = re.compile(
     re.IGNORECASE,
 )
 _WORD_RE = re.compile(r"[A-Za-zÀ-ỹĐđ]+", re.UNICODE)
+_AMBIGUOUS_VI_EN = {"the", "can", "day", "van", "ban", "den", "dang"}
 _VI_COMMON_WORDS = {
     "anh",
     "ban",
@@ -376,7 +377,14 @@ class TranslationService:
         words = [word.lower() for word in _WORD_RE.findall(text)]
         if not words:
             return Direction.EN_VI
-        vi_hits = sum(word in _VI_COMMON_WORDS for word in words)
+        hits = set(words) & _VI_COMMON_WORDS
+        if hits and hits <= _AMBIGUOUS_VI_EN:
+            # English "the" and Vietnamese "thế" have the same unaccented spelling.
+            # Require another Vietnamese cue before counting ambiguous words.
+            if not any(word in {"nao", "dau", "minh", "muon", "chua", "hieu", "nhe"} for word in words):
+                return Direction.EN_VI
+            hits.update(word for word in words if word in _ACCENTLESS_VI_MAP)
+        vi_hits = len(hits)
         if vi_hits >= 2 or (vi_hits == 1 and len(words) <= 4):
             return Direction.VI_EN
         return Direction.EN_VI

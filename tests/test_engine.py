@@ -42,6 +42,19 @@ def test_direction_detection_handles_accentless_vietnamese() -> None:
     assert engine.TranslationService.detect_direction("This is a translation test") is engine.Direction.EN_VI
 
 
+def test_auto_direction_requires_context_for_shared_words() -> None:
+    examples = [
+        ("Since the breakup, I focused entirely on work and study to the point where my health "
+         "didn’t have time to recover, and then I continued to exhaust myself.", engine.Direction.EN_VI),
+        ("The van can wait for the day shift.", engine.Direction.EN_VI),
+        ("Can you help?", engine.Direction.EN_VI),
+        ("the nao", engine.Direction.VI_EN),
+        ("ban co the cho toi biet khong", engine.Direction.VI_EN),
+    ]
+    for source, expected in examples:
+        assert engine.SERVICE.resolve_direction(source, "auto") is expected
+
+
 def test_accentless_vietnamese_normalization() -> None:
     assert (
         engine.TranslationService.normalize_accentless_vietnamese("toi dang hoc tieng anh")
