@@ -1,5 +1,7 @@
 # Vitra workspace instructions
 
+Before changing a component, check its entries in [the Vitra Pitfall Log](docs/PITFALLS.md). When fixing a recurring bug, update the relevant entry with the cause, fix and regression check.
+
 After updating Vitra, run the relevant checks, restart the local app from this checkout, and verify the new instance is running. Preserve focus and use the app's normal shutdown path.
 
 ## Quy ước UI/UX cho Vitra
