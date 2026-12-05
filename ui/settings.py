@@ -115,6 +115,14 @@ class _ActionCard(tk.Frame):
 
 
 
+class _NavigationButton(ctk.CTkButton):
+    def _on_release(self, event=None):
+        # The selected tab provides persistent feedback. A delayed button flash
+        # would repaint it a second time after the destination has appeared.
+        if self._mouse_inside:
+            self.invoke()
+
+
 class _SettingsSwitch(ctk.CTkSwitch):
     """A labelled switch using the same state and input bindings as CTkSwitch."""
 
@@ -216,10 +224,9 @@ class _ScrollPane(_FlatFrame):
         self.grid_rowconfigure(0, weight=1)
         self.autohide = autohide
         self.canvas.configure(yscrollcommand=self._scroll)
-        self.item = self.canvas.create_window(0, 0, anchor="nw")
+        self.items = {}
         self.canvas.bind("<Configure>", self._resize)
         self.active = None
-        self.bound_pages = set()
 
     def _scroll(self, first, last):
         self.bar.set(first, last)
@@ -235,19 +242,25 @@ class _ScrollPane(_FlatFrame):
         self.canvas.configure(bg=self._apply_appearance_mode(self.cget("fg_color")))
 
     def _resize(self, event):
-        self.canvas.itemconfigure(self.item, width=event.width)
+        if self.active is not None:
+            self.canvas.itemconfigure(self.items[self.active], width=event.width)
 
     def _region(self, event):
         if event.widget is self.active:
-            self.canvas.configure(scrollregion=self.canvas.bbox(self.item))
+            self.canvas.configure(scrollregion=self.canvas.bbox(self.items[self.active]))
 
     def show(self, page, position=0.0):
+        previous = self.active
         self.active = page
-        if page not in self.bound_pages:
+        width = max(1, self.canvas.winfo_width())
+        if page not in self.items:
+            self.items[page] = self.canvas.create_window(0, 0, window=page, width=width, anchor="nw")
             tk.Misc.bind(page, "<Configure>", self._region, add="+")
-            self.bound_pages.add(page)
-        self.canvas.itemconfigure(self.item, window=page, width=max(1, self.canvas.winfo_width()))
-        self.canvas.configure(scrollregion=self.canvas.bbox(self.item))
+        else:
+            self.canvas.itemconfigure(self.items[page], state="normal", width=width)
+        if previous is not None and previous is not page:
+            self.canvas.itemconfigure(self.items[previous], state="hidden")
+        self.canvas.configure(scrollregion=self.canvas.bbox(self.items[page]))
         self.canvas.yview_moveto(position)
 
 
@@ -331,6 +344,8 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
     def remove_hud_binding(event: tk.Event) -> None:
         global settings_window
         if event.widget is window:
+            if render_task is not None:
+                window.after_cancel(render_task)
             settings_window = None
             root.unbind("<<VitraHUDHidden>>", hud_binding)
 
@@ -395,21 +410,39 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
     viewport = _ScrollPane(window, GENERAL_PAGE)
     viewport.pack(fill="both", expand=True)
 
-    def switch_page(name: str) -> None:
-        nonlocal current_page_name
-        if current_page_name == name:
+    selected_page: str | None = None
+    render_task: str | None = None
+
+    def render_selected_page() -> None:
+        nonlocal current_page_name, render_task
+        render_task = None
+        name = selected_page
+        if name is None or name == current_page_name:
             return
         if current_page_name is not None:
-            old = current_page_name
-            scroll_positions[old] = viewport.canvas.yview()[0]
-            indicators[old].place_forget()
-            nav_buttons[old].configure(fg_color="transparent", text_color=("gray25", "gray85"))
+            scroll_positions[current_page_name] = viewport.canvas.yview()[0]
         if name not in pages:
             builders[name]()
-        current_page_name = name
         viewport.show(pages[name], scroll_positions.get(name, 0.0))
+        current_page_name = name
+
+    def request_page(name: str) -> None:
+        nonlocal selected_page, render_task
+        if name == selected_page:
+            return
+        if selected_page is not None:
+            indicators[selected_page].place_forget()
+            nav_buttons[selected_page].configure(
+                fg_color="transparent", hover_color=("#E2E8F0", "#1E293B"), text_color=("gray25", "gray85"))
+        selected_page = name
+        selected_fill = ("#E3EDFE", "#23344A")
         indicators[name].place(x=4, rely=.5, anchor="w")
-        nav_buttons[name].configure(fg_color=("#E3EDFE", "#23344A"), text_color=("#005BD3", "#38BDF8"))
+        nav_buttons[name].configure(fg_color=selected_fill, hover_color=selected_fill,
+                                    text_color=("#005BD3", "#38BDF8"))
+        if current_page_name is None:
+            render_selected_page()
+        elif render_task is None:
+            render_task = window.after_idle(render_selected_page)
 
     categories = [
         ("general", "Cài đặt chung"), ("performance", "Hiệu năng"),
@@ -436,7 +469,7 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
     nav_icons = {"general": "settings", "performance": "gauge", "appearance": "palette",
                  "models": "cpu", "integrations": "globe", "glossary": "book-open"}
     for key, label in categories:
-        btn = ctk.CTkButton(
+        btn = _NavigationButton(
             nav_menu,
             text_color=("gray25", "gray85"),
             text=label, image=fluent_icon(nav_icons[key], 18), compound="left", border_spacing=10,
@@ -446,7 +479,7 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
             corner_radius=8,
             fg_color="transparent",
             hover_color=("#E2E8F0", "#1E293B"),
-            command=lambda k=key: switch_page(k),
+            command=lambda k=key: request_page(k),
         )
         btn.pack(fill="x", pady=2)
         nav_buttons[key] = btn
@@ -550,9 +583,14 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
         page = _FlatFrame(viewport.canvas, GENERAL_PAGE)
         body = _FlatFrame(page, GENERAL_PAGE)
         body.pack(fill="x", padx=16, pady=(14, 8))
+        column_padding = 16
         def fit_column(event: tk.Event) -> None:
+            nonlocal column_padding
             width = round(event.width / body._get_widget_scaling())
-            body.pack(padx=(16, max(16, width - 916)))
+            right = max(16, width - 916)
+            if right != column_padding:
+                column_padding = right
+                body.pack(padx=(16, right))
         tk.Misc.bind(page, "<Configure>", fit_column, add="+")
 
         header = _FlatFrame(body, GENERAL_PAGE)
@@ -625,7 +663,7 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
             if isinstance(control_container, ctk.CTkBaseClass):
                 if control_container.cget("bg_color") != bg:
                     control_container.configure(bg_color=bg)
-            else:
+            elif control_container.cget("bg") != bg:
                 control_container.configure(bg=bg)
 
         # Crossing between a row and one of its children is still inside the row.
@@ -663,12 +701,12 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
 
         layout: tuple[bool, float] | None = None
 
-        def reflow(event: tk.Event) -> None:
+        def reflow(width: int) -> None:
             nonlocal layout
             scale = card._get_widget_scaling()
             # Reserve room for the icon, gutters and a readable text column.
             minimum = max(control_container.winfo_reqwidth(), 220 * scale)
-            narrow = event.width < minimum + 245 * scale
+            narrow = width < minimum + 245 * scale
             if layout == (narrow, scale):
                 return
             layout = (narrow, scale)
@@ -680,7 +718,9 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
                                             sticky="ew" if narrow and not isinstance(control_container, ctk.CTkBaseClass) else "e",
                                             padx=(round(18 * scale) if narrow else 0, round(18 * scale)),
                                             pady=(0 if narrow else round(12 * scale), round(12 * scale)))
-        tk.Misc.bind(card, "<Configure>", reflow, add="+")
+        scale = card._get_widget_scaling()
+        reflow(min(viewport.canvas.winfo_width() - round(32 * scale), round(900 * scale)) - round(6 * scale))
+        tk.Misc.bind(card, "<Configure>", lambda event: reflow(event.width), add="+")
 
         return card
 
@@ -904,7 +944,7 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
         )
 
         def build_unload_box(parent: tk.Misc) -> tk.Frame:
-            box = tk.Frame(parent, bd=0, highlightthickness=0)
+            box = tk.Frame(parent, bd=0, highlightthickness=0, bg=parent.cget("bg"))
             ctk.CTkLabel(box, text="phút", font=(BODY, 12)).pack(side="right", padx=(4, 0))
             ctk.CTkEntry(
                 box,
@@ -998,7 +1038,7 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
         )
 
         def build_slider_box(parent: tk.Misc) -> tk.Frame:
-            box = tk.Frame(parent, bd=0, highlightthickness=0)
+            box = tk.Frame(parent, bd=0, highlightthickness=0, bg=parent.cget("bg"))
             sec_lbl = ctk.CTkLabel(
                 box,
                 text=f"{int(hud_timeout_var.get())}s",
@@ -1039,7 +1079,7 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
         )
 
         def build_restore_box(parent: tk.Misc) -> tk.Frame:
-            box = tk.Frame(parent, bd=0, highlightthickness=0)
+            box = tk.Frame(parent, bd=0, highlightthickness=0, bg=parent.cget("bg"))
             ctk.CTkLabel(box, text="giây", font=(BODY, 12)).pack(side="right", padx=(4, 0))
             ctk.CTkEntry(
                 box,
@@ -1258,7 +1298,7 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
         )
 
         def build_token_box(parent: tk.Misc) -> tk.Frame:
-            box = tk.Frame(parent, bd=0, highlightthickness=0)
+            box = tk.Frame(parent, bd=0, highlightthickness=0, bg=parent.cget("bg"))
             folder = ctk.CTkButton(
                 box,
                 text="Folder Ext",
@@ -1382,7 +1422,9 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
                 text_color=("#166534", "#86EFAC") if installed else ("#B91C1C", "#FCA5A5"),
             )
 
-        threading.Thread(target=probe_ocr, daemon=True, name="vitra-ocr-status").start()
+        ocr_status_badge.after_idle(
+            threading.Thread(target=probe_ocr, daemon=True, name="vitra-ocr-status").start
+        )
         ocr_status_badge.after(100, show_ocr_status)
 
     def build_glossary() -> None:
@@ -1436,4 +1478,4 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
         "integrations": build_integrations,
         "glossary": build_glossary,
     }
-    switch_page("general")
+    request_page("general")

@@ -62,6 +62,7 @@ def test_settings_window_initialization(monkeypatch, desktop_root):
 
         items = list(children(win))
         next(w for w in items if isinstance(w, ctk.CTkButton) and w.cget("text") == "Browser & OCR").invoke()
+        root.update()
         items = list(children(win))
         labels = [w for w in items if isinstance(w, (ctk.CTkLabel, tk.Label))]
         assert any("Đã lưu token" in w.cget("text") for w in labels)
@@ -88,6 +89,37 @@ def test_settings_window_initialization(monkeypatch, desktop_root):
 
 def test_settings_version_matches_project_metadata() -> None:
     assert settings.APP_VERSION == "3.0.0"
+
+
+def test_sidebar_fast_clicks_show_only_final_page(monkeypatch, desktop_root):
+    from unittest.mock import Mock
+
+    from scripts.check_settings_paint import descendants
+
+    credentials = Mock(return_value=None)
+    monkeypatch.setattr(settings.cloudflare, "credentials", credentials)
+    monkeypatch.setattr(settings.tray, "read_daily_usage", lambda _: 0)
+    settings.open_settings_window(desktop_root, lambda: None)
+    win = settings.settings_window
+    try:
+        desktop_root.update()
+        buttons = {w.cget("text"): w for w in descendants(win) if isinstance(w, settings._NavigationButton)}
+        pane = next(w for w in descendants(win) if isinstance(w, settings._ScrollPane) and not w.autohide)
+        first = pane.active
+        for name in ("Browser & OCR", "Hiệu năng", "Từ điển"):
+            canvas = buttons[name]._canvas
+            canvas.event_generate("<Enter>")
+            canvas.event_generate("<ButtonRelease-1>")
+            canvas.event_generate("<Leave>")
+        desktop_root.update()
+        credentials.assert_not_called()
+        assert len(pane.items) == 2
+        assert any(isinstance(w, tk.Text) for w in descendants(pane.active))
+        buttons["Cài đặt chung"].invoke()
+        desktop_root.update()
+        assert pane.active == first and len(pane.items) == 2
+    finally:
+        win.destroy()
 
 
 def test_switch_hover_preserves_row_background(desktop_root):
