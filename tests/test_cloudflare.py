@@ -1,4 +1,6 @@
 import json
+import os
+import re
 from unittest.mock import MagicMock, Mock
 
 import pytest
@@ -90,7 +92,7 @@ def test_selection_prefers_ai_and_falls_back_on_network_error(monkeypatch, offli
     monkeypatch.setattr(cloudflare.engine, "translate_text", local)
     result = cloudflare.translate_selection("original", Direction.EN_VI)
     assert result == (("local", False) if offline else ("online", True))
-    ai.assert_called_once_with("original", Direction.EN_VI)
+    ai.assert_called_once_with("original", Direction.EN_VI, None)
     if offline:
         local.assert_called_once_with("original", Direction.EN_VI)
     else:
@@ -105,6 +107,79 @@ def test_token_error_is_reported_without_offline_retry(monkeypatch):
         cloudflare.translate_selection("original", Direction.EN_VI)
     local.assert_not_called()
 
+def test_styles_only_change_vi_en_instruction(monkeypatch):
+    monkeypatch.setattr(cloudflare, "credentials", lambda: ("a" * 32, "test"))
+    transport = MagicMock()
+    transport.return_value.__enter__.return_value.read.return_value = b'{"success":true,"result":{"response":"ok"}}'
+    monkeypatch.setattr(cloudflare, "urlopen", transport)
+    source = "Ở đây ồn vãi."
+    def instruction(direction, style=None):
+        cloudflare.translate(source, direction, style)
+        messages = json.loads(transport.call_args.args[0].data)["messages"]
+        assert messages[-1]["content"] == source
+        return messages[0]["content"]
+
+    natural = instruction(Direction.VI_EN)
+    assert natural == instruction(Direction.VI_EN, "Tự nhiên")
+    assert "lmk" in instruction(Direction.VI_EN, "Chat viết tắt")
+    monkeypatch.setitem(cloudflare.config.config, "vi_en_style", "Gang Gang")
+    gang = instruction(Direction.VI_EN)
+    assert all(word in gang for word in ("fk", " tf ", " af ", "no cap", "receipts"))
+    assert natural != gang
+    assert instruction(Direction.EN_VI) == instruction(Direction.EN_VI, "Chat viết tắt")
+    assert "slang" not in instruction(Direction.EN_VI)
+
+
+@pytest.mark.skipif(os.environ.get("VITRA_TEST_LIVE_AI") != "1", reason="Calls Workers AI")
+def test_gang_gang_neutral_question_stays_one_question():
+    answer = cloudflare.translate("tại sao lại là như thế vậy", Direction.VI_EN, "Gang Gang")
+    assert re.fullmatch(r"(?:why\b|how come\b)[^?!.]*\?", answer, re.IGNORECASE), answer
+    assert not re.search(r"\b(lmk|idk|btw|let me know|just wondering)\b|🤔", answer, re.IGNORECASE), answer
+
+
+@pytest.mark.skipif(os.environ.get("VITRA_TEST_LIVE_AI") != "1", reason="Calls Workers AI")
+def test_chat_shorthand_preserves_a_question_without_extending_it():
+    question = cloudflare.translate("làm sao bạn quen được họ", Direction.VI_EN, "Chat viết tắt")
+    assert re.fullmatch(r"how\b[^?!.\n]*\?", question, re.IGNORECASE), question
+    assert not re.search(r"\b(lmk|idk|btw|personal|sharing)\b|:blush:|😊", question, re.IGNORECASE), question
+    request = cloudflare.translate("Khi nào có kết quả thì nhắn mình biết nhé.", Direction.VI_EN, "Chat viết tắt")
+    assert re.search(r"\b(lmk|let me know|text me|message me)\b", request, re.IGNORECASE), request
+
+@pytest.mark.skipif(os.environ.get("VITRA_TEST_LIVE_AI") != "1", reason="Calls Workers AI")
+def test_en_vi_short_reaction_returns_one_translation():
+    answer = cloudflare.translate("That’s ridiculous", Direction.EN_VI)
+    assert re.search(r"[À-ỹ]", answer), answer
+    assert not re.search(r"[/()\n]|depending on|context|translation|ngữ cảnh|có thể dịch", answer, re.I), answer
+
+
+@pytest.mark.parametrize(("source", "raw", "expected"), [
+    ("I gotta sleep at AM", "Tôi phải ngủ vào buổi sáng. (hoặc Tôi phải đi ngủ vào buổi sáng.)",
+     "Tôi phải ngủ vào buổi sáng."),
+    ("Sleep now or later.", "Ngủ ngay. (Hoặc để sau.)", "Ngủ ngay. (Hoặc để sau.)"),
+    ("Sleep now (or later).", "Ngủ ngay (hoặc để sau).", "Ngủ ngay (hoặc để sau)."),
+])
+def test_en_vi_preserves_only_source_alternatives(monkeypatch, source, raw, expected):
+    monkeypatch.setattr(cloudflare, "credentials", lambda: ("a" * 32, "test"))
+    transport = MagicMock()
+    transport.return_value.__enter__.return_value.read.return_value = json.dumps(
+        {"success": True, "result": {"response": raw}}
+    ).encode()
+    monkeypatch.setattr(cloudflare, "urlopen", transport)
+    assert cloudflare.translate(source, Direction.EN_VI) == expected
+
+
+def test_multiline_retries_from_source_and_keeps_blank_lines(monkeypatch):
+    monkeypatch.setattr(cloudflare, "credentials", lambda: ("a" * 32, "test"))
+    ask = Mock(side_effect=[
+        "[2] Do you understand?",
+        "[1] Keep {name}.\n[2] Do you understand?",
+    ])
+    monkeypatch.setattr(cloudflare, "_request_translation", ask)
+    source = "Giữ {name}.\r\n\r\nBạn hiểu chứ?"
+    assert cloudflare.translate(source, Direction.VI_EN) == "Keep {name}.\r\n\r\nDo you understand?"
+    assert ask.call_count == 2
+    assert ask.call_args_list[0].args[-1] == ask.call_args_list[1].args[-1]
+
 
 def test_two_bad_results_raise_without_returning_partial_translation(monkeypatch):
     monkeypatch.setattr(cloudflare, "credentials", lambda: ("a" * 32, "test"))
@@ -113,6 +188,20 @@ def test_two_bad_results_raise_without_returning_partial_translation(monkeypatch
     with pytest.raises(RuntimeError, match="nội dung gốc"):
         cloudflare.translate("Gửi trước 17:30.", Direction.VI_EN)
     assert ask.call_count == 2
+
+
+@pytest.mark.parametrize(("source", "answer", "valid"), [
+    ("Gửi trước 17:30.", "Send before 5:30 PM.", True),
+    ("Giữ {name} và {date}.", "Keep {date}.", False),
+    ("If you see STOP, stop.", "Dịch tin nhắn của người dùng thành tiếng Việt.", False),
+    ("Cũng được.", "Okay. / Sure.", False),
+    ("Mai mình mới trả lời được.", "I can reply tomorrow.", False),
+    ("I gotta sleep at AM", "Tôi phải ngủ lúc sáng rồi.", False),
+    ("Select yes/no to continue.", "Có/không để tiếp tục?", False),
+    ("Chọn A / B", "Pick A / B", True),
+])
+def test_translation_fidelity_checks(source, answer, valid):
+    assert (not cloudflare._translation_issue(source, answer)) == valid
 
 
 @pytest.mark.parametrize(("source", "answer", "valid"), [

@@ -10,6 +10,7 @@ import tkinter as tk
 from collections.abc import Callable
 from concurrent.futures import Future
 from datetime import UTC, datetime
+from functools import partial
 from typing import Any
 
 import darkdetect
@@ -101,6 +102,8 @@ class FloatingHUD:
         self._is_paused = False
         self._current_text = ""
         self._retry: Callable[[], str] | None = None
+        self._style_retry: Callable[[str], str] | None = None
+        self._shown_style: str | None = None
 
     def _get_palette(self) -> dict[str, str]:
         theme = str(config.config.get("theme", "light")).lower()
@@ -119,6 +122,8 @@ class FloatingHUD:
         retry: Callable[[], str] | None = None,
         ai_result: bool = False,
         bounds: Rect | None = None,
+        style_retry: Callable[[str], str] | None = None,
+        style: str | None = None,
     ) -> None:
         """Show or update the floating HUD with the given translated text."""
         if not translated_text.strip():
@@ -132,6 +137,8 @@ class FloatingHUD:
             if not config.config.get("floating_hud_enabled", True):
                 return
             self._retry = retry
+            self._style_retry = style_retry
+            self._shown_style = style
             self._region = bounds
             self._render_window(translated_text.strip(), title, position, quota=self._load_quota() if ai_result else None)
 
@@ -162,6 +169,13 @@ class FloatingHUD:
         self._text_widget.delete("1.0", tk.END)
         self._text_widget.insert("1.0", translated_text)
         self._text_widget.config(state=tk.DISABLED)
+
+        if self._style_retry:
+            self._style_bar.pack(fill=tk.X, before=self._footer_frame, pady=(6, 0))
+            self._style_bar.configure(bg=self._get_palette()["BG_COLOR"])
+            self._style_buttons_state()
+        else:
+            self._style_bar.pack_forget()
 
         if self._retry:
             self._ai_btn.config(state=tk.NORMAL, text="Dịch lại bằng AI")
@@ -310,6 +324,15 @@ class FloatingHUD:
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
         self._text_widget.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
+        self._style_bar = tk.Frame(self._main_frame)
+        self._style_buttons = {}
+        for style in config.TRANSLATION_STYLES:
+            button = tk.Button(self._style_bar, text=style, font=(BODY, 9), relief=tk.FLAT,
+                               cursor="hand2", takefocus=True, padx=5, pady=2,
+                               command=partial(self._on_ai_clicked, style))
+            button.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=1)
+            self._style_buttons[style] = button
+
         # Footer
         self._footer_frame = tk.Frame(self._main_frame, bg=palette["BG_COLOR"])
         self._footer_frame.pack(fill=tk.X, pady=(8, 0))
@@ -364,6 +387,8 @@ class FloatingHUD:
             self._copy_btn,
             self._hide_btn,
             self._ai_btn,
+            self._style_bar,
+            *self._style_buttons.values(),
             self._quota_label,
             self._timer_label,
         ):
@@ -393,11 +418,32 @@ class FloatingHUD:
         threading.Thread(target=fetch, name="vitra-hud-quota", daemon=True).start()
         return quota
 
-    def _on_ai_clicked(self) -> None:
-        retry = self._retry
-        if retry is None:
+    def _style_buttons_state(self, busy: bool = False) -> None:
+        palette = self._get_palette()
+        for name, button in self._style_buttons.items():
+            selected = name == self._shown_style
+            fg = palette["BTN_TEXT" if selected else "TEXT_COLOR"]
+            bg = palette["BTN_BG" if selected else "PANEL_BG"]
+            button.configure(fg=fg, bg=bg, activeforeground=fg, activebackground=bg,
+                             disabledforeground=fg, state=tk.DISABLED if busy or selected else tk.NORMAL)
+
+    def _on_ai_clicked(self, style: str | None = None) -> None:
+        style_retry = self._style_retry
+        if style_retry is not None:
+            choice = style or config.config.get("vi_en_style", config.TRANSLATION_STYLES[0])
+            if choice == self._shown_style:
+                return
+            def retry() -> str:
+                return style_retry(choice)
+            self._style_buttons_state(busy=True)
+        elif self._retry is not None:
+            retry = self._retry
+            choice = None
+        else:
             return
         self._cancel_timer()
+        self._copy_btn.config(state=tk.DISABLED)
+        self._title_label.config(text=f"Đang dịch · {choice}" if choice else "Đang dịch bằng AI…")
         self._ai_btn.config(state=tk.DISABLED, text="Đang dịch…")
         self._timer_label.config(text="")
         result: Future[str] = Future()
@@ -420,12 +466,15 @@ class FloatingHUD:
             except Exception as exc:
                 message = str(exc) if isinstance(exc, RuntimeError) else "Không thể dịch bằng AI."
                 self._title_label.config(text=message, wraplength=270)
+                self._copy_btn.config(state=tk.NORMAL)
+                self._style_buttons_state()
                 self._ai_btn.config(state=tk.NORMAL, text="Dịch lại bằng AI")
                 if self.window:
                     self.window.update_idletasks()
                     self._size_and_place()
                 return
             self._retry = None
+            self._shown_style = choice
             self._render_window(answer, "Bản dịch AI · SEA-LION", None, quota=self._load_quota())
 
         threading.Thread(target=worker, name="vitra-cloudflare", daemon=True).start()
@@ -498,6 +547,7 @@ class FloatingHUD:
     def close(self) -> None:
         self._cancel_timer()
         self._retry = None
+        self._style_retry = None
         if self.window and self.window.winfo_exists():
             self.window.withdraw()
 
@@ -518,9 +568,11 @@ def show_hud(
     retry: Callable[[], str] | None = None,
     ai_result: bool = False,
     bounds: Rect | None = None,
+    style_retry: Callable[[str], str] | None = None,
+    style: str | None = None,
 ) -> None:
     if HUD is not None:
-        HUD.show(translated_text, title, position, retry, ai_result, bounds)
+        HUD.show(translated_text, title, position, retry, ai_result, bounds, style_retry, style)
 
 
 def close_hud() -> None:

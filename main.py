@@ -92,9 +92,15 @@ class VitraApplication:
     @staticmethod
     def _show_result(source: str, translated: str, direction: str | None,
                      title: str = "Bản dịch Vitra", position: tuple[int, int] | None = None,
-                     bounds: tuple[int, int, int, int] | None = None) -> None:
+                     bounds: tuple[int, int, int, int] | None = None, *, ai_result: bool = False,
+                     style: str | None = None) -> None:
         resolved = engine.SERVICE.resolve_direction(source.strip(), direction)
-        floating_hud.show_hud(translated, title, position, retry=partial(cloudflare.translate, source, resolved), bounds=bounds)
+        translate = partial(cloudflare.translate, source.strip(), resolved)
+        floating_hud.show_hud(
+            translated, title, position, retry=None if ai_result else translate, bounds=bounds, ai_result=ai_result,
+            style_retry=translate if resolved == engine.Direction.VI_EN else None,
+            style=style if ai_result else None,
+        )
 
     @staticmethod
     def _selected_target() -> tuple[str, Callable[[str], bool], tuple[int, int, int, int] | None] | None:
@@ -133,7 +139,8 @@ class VitraApplication:
         source, replace_selection, bounds = target
         leading, body, trailing = clipboard.smart_strip(source)
         resolved = engine.SERVICE.resolve_direction(body, direction)
-        translated, used_ai = cloudflare.translate_selection(body, resolved)
+        style = config.config.get("vi_en_style", config.TRANSLATION_STYLES[0])
+        translated, used_ai = cloudflare.translate_selection(body, resolved, style)
         result = leading + translated.strip() + trailing
         if translated.strip() != body and translated.strip():
             try:
@@ -144,7 +151,7 @@ class VitraApplication:
             if not applied:
                 clipboard.safe_copy(result)
         if used_ai:
-            floating_hud.show_hud(result, "Bản dịch AI · SEA-LION", ai_result=True, position=cursor, bounds=bounds)
+            self._show_result(source, result, resolved, "Bản dịch AI · SEA-LION", cursor, bounds, ai_result=True, style=style)
         else:
             self._show_result(source, result, resolved, "Bản dịch offline · Argos", cursor, bounds)
         sound.play_success_sound()

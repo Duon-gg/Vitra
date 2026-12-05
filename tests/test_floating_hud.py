@@ -48,8 +48,11 @@ def test_ai_runs_only_on_click_and_displays_result(monkeypatch):
     hud = FloatingHUD(root)
     render = Mock()
     monkeypatch.setattr(hud, "_render_window", render)
+    hud._copy_btn = Mock()
+    hud._style_buttons = {}
     hud._ai_btn = Mock()
     hud._timer_label = Mock()
+    hud._title_label = Mock()
     retry = Mock(return_value="AI result")
     hud.show("Offline result", retry=retry)
     root.after.call_args.args[1]()
@@ -71,6 +74,8 @@ def test_ai_failure_keeps_offline_text_and_close_cancels_pending_ui(monkeypatch)
     root.after.return_value = "pending"
     hud = FloatingHUD(root)
     hud._current_text = "Offline result"
+    hud._copy_btn = Mock()
+    hud._style_buttons = {}
     hud._ai_btn = Mock()
     hud._title_label = Mock()
     hud._timer_label = Mock()
@@ -107,3 +112,25 @@ def test_hide_future_results_persists_and_suppresses_queued_hud(monkeypatch):
     usage.assert_called_once_with()
     render.assert_not_called()
     assert root.after.call_count == 1
+
+def test_hud_style_switches_use_the_original_selection(monkeypatch):
+    from core import cloudflare, engine
+    from main import VitraApplication
+
+    source = "Ở đây ồn vãi."
+    translate = Mock(side_effect=["loud af in here", "It's so loud here."])
+    monkeypatch.setattr(cloudflare, "translate", translate)
+    display = Mock()
+    monkeypatch.setattr(floating_hud, "show_hud", display)
+    VitraApplication._show_result(source, "it's loud here", engine.Direction.VI_EN,
+                                  ai_result=True, style="Chat viết tắt")
+    options = display.call_args.kwargs
+    assert options["style"] == "Chat viết tắt"
+    assert options["style_retry"]("Gang Gang") == "loud af in here"
+    assert options["style_retry"]("Tự nhiên") == "It's so loud here."
+    assert [c.args for c in translate.call_args_list] == [
+        (source, engine.Direction.VI_EN, "Gang Gang"),
+        (source, engine.Direction.VI_EN, "Tự nhiên"),
+    ]
+    VitraApplication._show_result("Hello", "Xin chào", engine.Direction.EN_VI, ai_result=True)
+    assert display.call_args.kwargs["style_retry"] is None

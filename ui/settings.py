@@ -311,6 +311,7 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
         "Việt → Anh": "vi_en",
         "Anh → Việt": "en_vi",
     }
+    style_var = tk.StringVar(value=config.config.get("vi_en_style", config.TRANSLATION_STYLES[0]))
     current_direction = str(config.config.get("direction", "auto"))
     direction_var = tk.StringVar(
         value=next(
@@ -515,6 +516,7 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
             values = {
                 "hotkey": hotkey_var.get().strip().lower(),
                 "ocr_hotkey": ocr_hotkey_var.get().strip().lower(),
+                "vi_en_style": style_var.get(),
                 "direction": direction_labels[direction_var.get()],
                 "startup": startup_var.get(),
                 "sound_enabled": sound_var.get(),
@@ -754,11 +756,11 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
             build_hotkey_control,
         )
 
-        def build_dir_control(box: tk.Misc) -> ctk.CTkBaseClass:
+        def build_menu(box: tk.Misc, variable: tk.StringVar, values: list[str]) -> ctk.CTkBaseClass:
             return ctk.CTkOptionMenu(
                 box,
-                variable=direction_var,
-                values=list(direction_labels),
+                variable=variable,
+                values=values,
                 width=150,
                 height=32,
                 corner_radius=6,
@@ -773,8 +775,12 @@ def open_settings_window(root: tk.Misc, on_save_callback: Callable[[], None]) ->
             "languages",
             "Chiều dịch mặc định",
             "Nhận diện ngôn ngữ hoặc chọn chiều dịch cố định.",
-            build_dir_control,
+            partial(build_menu, variable=direction_var, values=list(direction_labels)),
         )
+
+        add_action_card(translation, "languages", "Kiểu dịch Việt → Anh",
+                        "Kiểu mặc định khi dịch bằng SEA-LION.",
+                        partial(build_menu, variable=style_var, values=list(config.TRANSLATION_STYLES)))
 
         def build_accent_switch(box: tk.Misc) -> ctk.CTkBaseClass:
             return _SettingsSwitch(box, normalize_accentless_var)

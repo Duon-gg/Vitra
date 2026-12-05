@@ -47,9 +47,12 @@ LEGACY_CONFIG_FILE = APP_DIR / "config.json"
 LEGACY_DATA_CONFIG_FILE = LEGACY_DATA_DIR / "config.json" if LEGACY_DATA_DIR is not None else None
 LOG_FILE = DATA_DIR / "logs" / "vitra.log"
 
+TRANSLATION_STYLES = ("Tự nhiên", "Chat viết tắt", "Gang Gang")
+
 DEFAULT_CONFIG: dict[str, Any] = {
     "hotkey": "f2",
     "direction": "auto",
+    "vi_en_style": TRANSLATION_STYLES[0],
     "startup": False,
     "model_installed": False,
     "performance_mode": "balanced",
@@ -98,6 +101,8 @@ def _validated(raw: dict[str, Any] | None) -> dict[str, Any]:
 
     if result.get("direction") not in {"auto", "vi_en", "en_vi"}:
         result["direction"] = "auto"
+    if result.get("vi_en_style") not in TRANSLATION_STYLES:
+        result["vi_en_style"] = TRANSLATION_STYLES[0]
     if result.get("performance_mode") not in {"performance", "balanced", "low_memory"}:
         result["performance_mode"] = "balanced"
     if result.get("compute_type") not in {"auto", "default", "int8", "int8_float32", "float32", "float16"}:
