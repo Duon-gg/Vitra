@@ -111,7 +111,8 @@ def check_hover(root, hwnd, rows, output, name):
         if index == 0:
             actual.save(output / f"{name}-hover.png")
         previous = row
-    previous.event_generate("<Leave>", detail="NotifyNonlinear")
+    if previous is not None:
+        previous.event_generate("<Leave>", detail="NotifyNonlinear")
 
 
 def painted(widget, colors, option):
@@ -184,6 +185,7 @@ def main(output):
     ):
         settings.open_settings_window(root, lambda: None)
         win = settings.settings_window
+        assert win is not None
         root.update()
         hwnd = win32gui.GetAncestor(win.winfo_id(), win32con.GA_ROOT)
         widgets = list(descendants(win))
@@ -199,7 +201,7 @@ def main(output):
         states = [(820, 640, "light"), (1280, 800, "dark"), (820, 640, "dark"), (1280, 800, "light")]
         pages = {"general": "Cài đặt chung", "performance": "Hiệu năng", "appearance": "Giao diện",
                  "models": "Mô hình offline", "integrations": "Browser & OCR", "glossary": "Từ điển"}
-        baseline = {}
+        baseline: dict[str, Image.Image] = {}
         pane = next(w for w in widgets if isinstance(w, settings._ScrollPane) and not w.autohide)
         for width, height, theme in states + list(reversed(states)) + states:
             buttons["Giao diện"].invoke()
